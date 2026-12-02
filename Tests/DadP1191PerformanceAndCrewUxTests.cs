@@ -248,7 +248,15 @@ public sealed class DadP1191PerformanceAndCrewUxTests
             builder);
         Assert.Matches(@"selected = schedules.FirstOrDefault\([^;]+;\s+\}\s+var schedule = selected\?\.Clone\(\);", builder);
         Assert.Contains("DadScheduleCursorFormatter.Format(activeRun, schedules)", builder, StringComparison.Ordinal);
-        Assert.Contains("activeScheduleLocked ? null : plugin.GetPlannerUiSnapshot(runState)", builder, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetPlannerUiSnapshot(", builder, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetPlannerUiSnapshot(", editor, StringComparison.Ordinal);
+        var plugin = ReadRepositorySource("Plugin.cs");
+        var levelSeek = plugin[
+            plugin.IndexOf("internal DadLevelSeekDisplayState BuildScheduleLevelSeekDisplay", StringComparison.Ordinal)..
+            plugin.IndexOf("public string ValidateSelectedPlannerPresetReadOnly", StringComparison.Ordinal)];
+        Assert.DoesNotContain("GetPlannerUiSnapshot(", levelSeek, StringComparison.Ordinal);
+        Assert.Contains("validateRuntime: false", levelSeek, StringComparison.Ordinal);
+        Assert.Contains("SchedulerService.EvaluateLevelSeek(group, requestPreview)", levelSeek, StringComparison.Ordinal);
         var shoppingEditor = builder.IndexOf("if (UiGui.CollapsingHeader(\"MEMBER SHOPPING & FINAL COMMANDS\"))", StringComparison.Ordinal);
         Assert.True(shoppingEditor >= 0);
         Assert.DoesNotContain("ResolveCommonScheduleShopperSlots", builder[..shoppingEditor], StringComparison.Ordinal);
@@ -258,7 +266,7 @@ public sealed class DadP1191PerformanceAndCrewUxTests
         Assert.Matches(
             @"if \(UiGui.CollapsingHeader\(""MEMBER SHOPPING & FINAL COMMANDS""\)\)\s+\{\s+var memberSlots = DadShoppingAssociationRules\.ResolveCommonScheduleShopperSlots",
             builder[shoppingEditor..]);
-        Assert.Matches(@"plannerSnapshot == null\s+\? DadLevelSeekDisplayState\.None\s+: plugin\.BuildScheduleLevelSeekDisplay", editor);
+        Assert.Matches(@"activeScheduleLocked\s+\? DadLevelSeekDisplayState\.None\s+: plugin\.BuildScheduleLevelSeekDisplay", editor);
         var entryRows = editor.IndexOf("for (var index = 0; index < schedule.Entries.Count; index++)", StringComparison.Ordinal);
         Assert.True(entryRows >= 0);
         Assert.Contains("groups.ToLookup(static group => group.GroupId, StringComparer.OrdinalIgnoreCase)", editor[..entryRows], StringComparison.Ordinal);

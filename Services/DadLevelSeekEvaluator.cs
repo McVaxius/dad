@@ -34,6 +34,7 @@ public sealed class DadLevelSeekEvaluation
 public sealed record DadLevelSeekDisplayState(bool IsSkipIndicated, string Tooltip)
 {
     public static DadLevelSeekDisplayState None { get; } = new(false, string.Empty);
+    internal static DadLevelSeekDisplayState NoTargets { get; } = new(false, DadLevelSeekEvaluator.NoTargetsSummary);
 }
 
 public static class DadLevelSeekDisplayRules
@@ -339,6 +340,8 @@ public static class DadResolvedLevelTargetRules
 /// </summary>
 public static class DadLevelSeekEvaluator
 {
+    internal const string NoTargetsSummary = "No effective preset row has an enabled level target; run unconditionally.";
+
     public static DadLevelSeekEvaluation Evaluate(
         DadPlannerGroup effectiveGroup,
         DadCharacterPool pool)
@@ -416,7 +419,7 @@ public static class DadLevelSeekEvaluator
                 HasTargetedRows = false,
                 ShouldSkip = false,
                 Rows = rows,
-                Summary = "No effective preset row has an enabled level target; run unconditionally.",
+                Summary = NoTargetsSummary,
             };
         }
 

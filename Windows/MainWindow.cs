@@ -2439,7 +2439,6 @@ public sealed partial class MainWindow : Window, IDisposable
                 groups,
                 activeRun,
                 activeScheduleLocked,
-                activeScheduleLocked ? null : plugin.GetPlannerUiSnapshot(runState),
                 skipBadges);
             DadUi.EndCard(flat: true);
         }
@@ -2750,7 +2749,6 @@ public sealed partial class MainWindow : Window, IDisposable
         IReadOnlyList<DadPlannerGroup> groups,
         DadScheduleRunState activeRun,
         bool activeScheduleLocked,
-        DadPlannerUiSnapshot? plannerSnapshot,
         DadScheduleSkipBadgeProjectionResult skipBadges)
     {
         var groupsById = groups.ToLookup(static group => group.GroupId, StringComparer.OrdinalIgnoreCase);
@@ -2815,13 +2813,14 @@ public sealed partial class MainWindow : Window, IDisposable
         ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, MaterialText.Measure("Up Down Remove").X + 48f);
         UiGui.TableHeadersRow();
 
+        DadCharacterPool? levelSeekPool = null;
         for (var index = 0; index < schedule.Entries.Count; index++)
         {
             var entry = schedule.Entries[index];
             var group = groupsById[entry.GroupId].FirstOrDefault();
-            var levelSeekDisplay = plannerSnapshot == null
+            var levelSeekDisplay = activeScheduleLocked
                 ? DadLevelSeekDisplayState.None
-                : plugin.BuildScheduleLevelSeekDisplay(group, plannerSnapshot);
+                : plugin.BuildScheduleLevelSeekDisplay(group, ref levelSeekPool);
             var executing = DadScheduleRules.IsExecutingEntry(schedule, entry, activeRun);
             ImGui.TableNextRow();
             if (levelSeekDisplay.IsSkipIndicated)

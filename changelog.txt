@@ -1,4 +1,8 @@
-﻿2026-11-28 - 2.1.0.14 - On-demand interface resources
+﻿2026-12-02 - 2.1.0.16 - Schedule editor responsiveness
+
+- **Fixed Schedules responsiveness.** Reduced the work DAD does when opening a saved schedule while AutoRetainer is running.
+
+2026-11-28 - 2.1.0.14 - On-demand interface resources
 
 - DAD loads window fonts and supported backdrop resources when a window needs them and releases them when the last window closes.
 

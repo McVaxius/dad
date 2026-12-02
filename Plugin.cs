@@ -193,7 +193,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private long lastPlannerDependencyLocalRevision = -1;
     private long lastPlannerDependencyTransportRevision = -1;
     private readonly Dictionary<string, DadLevelSeekDisplayState> cachedScheduleLevelSeekDisplays = new(StringComparer.OrdinalIgnoreCase);
-    private DateTime cachedScheduleLevelSeekSnapshotUtc = DateTime.MinValue;
+    private (long Roster, long Catalog, long Transport) cachedScheduleLevelSeekRevision;
     private long plannerUiCacheGeneration;
     private string plannerUiCacheInvalidationReason = "cold";
     private DateTime lastSlowPlannerUiCacheLogUtc = DateTime.MinValue;
@@ -2524,7 +2524,6 @@ public sealed partial class Plugin : IDalamudPlugin
         plannerUiProjectionCache.Invalidate();
         plannerSchedulerProjectionCache.Invalidate();
         cachedScheduleLevelSeekDisplays.Clear();
-        cachedScheduleLevelSeekSnapshotUtc = DateTime.MinValue;
         plannerValidationFeedback = null;
         InvalidatePlannerPreviewIdentity();
     }
@@ -3518,26 +3517,27 @@ public sealed partial class Plugin : IDalamudPlugin
 
     internal DadLevelSeekDisplayState BuildScheduleLevelSeekDisplay(
         DadPlannerGroup? group,
-        DadPlannerUiSnapshot plannerSnapshot)
+        ref DadCharacterPool? pool)
     {
-        if (group == null)
+        if (group == null || group.LevelingMode?.Enabled == true)
             return DadLevelSeekDisplayState.None;
-        if (group.LevelingMode?.Enabled == true)
-            return DadLevelSeekDisplayState.None;
+        if (group.Slots?.Any(static slot => slot?.LevelSeekTarget is > 0) != true)
+            return DadLevelSeekDisplayState.NoTargets;
 
-        if (cachedScheduleLevelSeekSnapshotUtc != plannerSnapshot.RebuiltAtUtc)
+        var revision = (CharacterIntelligenceService.PlannerSemanticRevision,
+            RosterCatalogService.GetPlannerSemanticRevision(), TransportService.TransportRevision);
+        if (cachedScheduleLevelSeekRevision != revision)
         {
             cachedScheduleLevelSeekDisplays.Clear();
-            cachedScheduleLevelSeekSnapshotUtc = plannerSnapshot.RebuiltAtUtc;
+            cachedScheduleLevelSeekRevision = revision;
         }
 
         if (cachedScheduleLevelSeekDisplays.TryGetValue(group.GroupId, out var cached))
             return cached;
 
+        // A level badge needs resolved roster evidence only. Runtime validation can call live module IPC.
         var requestPreview = BuildPlannerGroupRunRequestPreview(
-            plannerSnapshot.CuratedPool,
-            group.GroupId,
-            null);
+            pool ??= BuildPlannerPool(), group.GroupId, null, validateRuntime: false);
         var display = DadLevelSeekDisplayRules.Build(SchedulerService.EvaluateLevelSeek(group, requestPreview));
         cachedScheduleLevelSeekDisplays[group.GroupId] = display;
         return display;
@@ -3914,7 +3914,8 @@ public sealed partial class Plugin : IDalamudPlugin
     private DadPlannerRunRequestPreview BuildPlannerGroupRunRequestPreview(
         DadCharacterPool pool,
         string groupIdOrName,
-        DadPlannerGroupStartRequest? startRequest)
+        DadPlannerGroupStartRequest? startRequest,
+        bool validateRuntime = true)
     {
         if (!TryResolvePlannerGroupForIpc(groupIdOrName, out var group, out var rejectionReason) || group == null)
         {
@@ -3926,11 +3927,12 @@ public sealed partial class Plugin : IDalamudPlugin
 
         var options = BuildPlannerOptionsForGroup(group, startRequest);
         var preview = PresetProviderService.BuildPlannerPreview(pool, options, group);
-        return ApplyPlannerRuntimeTruth(PresetProviderService.BuildPlannerRunRequestPreview(
+        var requestPreview = PresetProviderService.BuildPlannerRunRequestPreview(
             pool,
             options,
             plannerPreviewOverride: preview,
-            selectedGroup: group), pool, group);
+            selectedGroup: group);
+        return validateRuntime ? ApplyPlannerRuntimeTruth(requestPreview, pool, group) : requestPreview;
     }
 
     private static DadPlannerRunRequestPreview BuildBlockedPlannerGroupPreview(string reason)
