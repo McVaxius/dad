@@ -1,4 +1,4 @@
-﻿2026-12-02 - 2.1.0.16 - Schedule editor responsiveness
+2026-12-02 - 2.1.0.16 - Schedule editor responsiveness
 
 - **Fixed Schedules responsiveness.** Reduced the work DAD does when opening a saved schedule while AutoRetainer is running.
 
