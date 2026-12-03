@@ -3517,6 +3517,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     internal DadLevelSeekDisplayState BuildScheduleLevelSeekDisplay(
         DadPlannerGroup? group,
+        bool rowVisible,
         ref DadCharacterPool? pool)
     {
         if (group == null || group.LevelingMode?.Enabled == true)
@@ -3534,6 +3535,8 @@ public sealed partial class Plugin : IDalamudPlugin
 
         if (cachedScheduleLevelSeekDisplays.TryGetValue(group.GroupId, out var cached))
             return cached;
+        if (!rowVisible)
+            return DadLevelSeekDisplayState.None;
 
         // A level badge needs resolved roster evidence only. Runtime validation can call live module IPC.
         var requestPreview = BuildPlannerGroupRunRequestPreview(

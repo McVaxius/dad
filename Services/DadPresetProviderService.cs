@@ -1454,16 +1454,16 @@ public sealed class DadPresetProviderService
 
         if (selectedGroup != null)
         {
+            var availableKeys = availableCharacters.Select(DadRosterIdentity.BuildKey)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var character in pool.Characters)
             {
-                if (availableCharacters.Any(existing =>
-                        string.Equals(DadRosterIdentity.BuildKey(existing), DadRosterIdentity.BuildKey(character), StringComparison.OrdinalIgnoreCase)))
+                var key = DadRosterIdentity.BuildKey(character);
+                if (!availableKeys.Contains(key) && selectedGroup.Slots.Any(slot => MatchesGroupSlot(character, slot)))
                 {
-                    continue;
-                }
-
-                if (selectedGroup.Slots.Any(slot => MatchesGroupSlot(character, slot)))
                     availableCharacters.Add(character.Clone());
+                    availableKeys.Add(key);
+                }
             }
         }
 
@@ -1611,8 +1611,11 @@ public sealed class DadPresetProviderService
             }
 
             if (assignedCharacter != null)
+            {
+                var assignedKey = DadRosterIdentity.BuildKey(assignedCharacter);
                 remaining.RemoveAll(character =>
-                    string.Equals(DadRosterIdentity.BuildKey(character), DadRosterIdentity.BuildKey(assignedCharacter), StringComparison.OrdinalIgnoreCase));
+                    string.Equals(DadRosterIdentity.BuildKey(character), assignedKey, StringComparison.OrdinalIgnoreCase));
+            }
 
             selected.Add(BuildGroupSlot(resolvedSlot, assignedCharacter, resolvedSlot.IsSubstitute));
         }

@@ -2818,11 +2818,14 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             var entry = schedule.Entries[index];
             var group = groupsById[entry.GroupId].FirstOrDefault();
-            var levelSeekDisplay = activeScheduleLocked
-                ? DadLevelSeekDisplayState.None
-                : plugin.BuildScheduleLevelSeekDisplay(group, ref levelSeekPool);
             var executing = DadScheduleRules.IsExecutingEntry(schedule, entry, activeRun);
             ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            UiGui.TextUnformatted((index + 1).ToString(UiText.Current.Culture));
+
+            var levelSeekDisplay = activeScheduleLocked
+                ? DadLevelSeekDisplayState.None
+                : plugin.BuildScheduleLevelSeekDisplay(group, ImGui.IsItemVisible(), ref levelSeekPool);
             if (levelSeekDisplay.IsSkipIndicated)
             {
                 ImGui.TableSetBgColor(
@@ -2831,9 +2834,6 @@ public sealed partial class MainWindow : Window, IDisposable
             }
             if (executing)
                 ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg1, ImGui.GetColorU32(DadUi.WithAlpha(DadUi.Accent, 0.22f)));
-            ImGui.TableNextColumn();
-            UiGui.TextUnformatted((index + 1).ToString(UiText.Current.Culture));
-
             ImGui.TableNextColumn();
             var entryGroupId = entry.GroupId;
             ImGui.BeginDisabled(activeScheduleLocked);
