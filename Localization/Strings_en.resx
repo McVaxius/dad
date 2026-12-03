@@ -8995,4 +8995,21 @@
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Restart Schedule on Partial Failure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Maximum partial-failure restarts</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>Entry {0} of {1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Entry {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>Repeat {0} of {1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>{0} on this entry</value></data>
+  <data name="text_2871" xml:space="preserve"><value>Launching clients</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Loading characters</value></data>
+  <data name="text_2873" xml:space="preserve"><value>Waiting for dependencies</value></data>
+  <data name="text_2874" xml:space="preserve"><value>Waiting for clients</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Preparing schedule entry</value></data>
+  <data name="text_2876" xml:space="preserve"><value>Next {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>Waiting for participants</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Forming party</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Preparing Duty Finder</value></data>
+  <data name="text_2880" xml:space="preserve"><value>Waiting for Duty Finder queue</value></data>
+  <data name="text_2881" xml:space="preserve"><value>In duty · waiting for completion</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Finishing this entry</value></data>
+  <data name="text_2883" xml:space="preserve"><value>FrenRider enabled for combat</value></data>
 </root>

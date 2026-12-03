@@ -74,6 +74,19 @@ public sealed class DadScheduleCursorFormatterTests
         Assert.Equal("Nightly — Plan A | entry 10 | repeat 1", text);
     }
 
+    [Theory]
+    [InlineData("entry-a", 1, "Plan A")]
+    [InlineData("entry-a", 2, "Plan B")]
+    [InlineData("entry-b", 3, "")]
+    public void NextPresetFollowsRemainingRepeatsThenTheNextEntry(string entryId, int repeat, string next)
+    {
+        var run = Run();
+        run.CurrentEntryId = entryId;
+        run.RepeatIteration = repeat;
+
+        Assert.Equal(next, DadScheduleCursorFormatter.Resolve(run, [Schedule()]).NextPresetName);
+    }
+
     private static DadScheduleDefinition Schedule()
         => new()
         {

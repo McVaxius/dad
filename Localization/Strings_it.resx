@@ -9033,4 +9033,21 @@ Tempo di recupero di</value>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Riavvia la pianificazione dopo PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Riavvii massimi per errore parziale</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Solo debug: riavvia l'intera pianificazione dopo un incarico incompleto e una pulizia sicura. I controlli giornalieri e di livello restano invariati. Gli arresti manuali non vengono mai ritentati.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>Voce {0} di {1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Voce {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>Ripetizione {0} di {1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>{0} su questa voce</value></data>
+  <data name="text_2871" xml:space="preserve"><value>Avvio dei client</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Caricamento dei personaggi</value></data>
+  <data name="text_2873" xml:space="preserve"><value>In attesa delle dipendenze</value></data>
+  <data name="text_2874" xml:space="preserve"><value>In attesa dei client</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Preparazione della voce pianificata</value></data>
+  <data name="text_2876" xml:space="preserve"><value>Prossima: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>In attesa dei partecipanti</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Formazione del gruppo</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Preparazione del Duty Finder</value></data>
+  <data name="text_2880" xml:space="preserve"><value>In coda nel Duty Finder</value></data>
+  <data name="text_2881" xml:space="preserve"><value>In missione · in attesa del completamento</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Completamento di questa voce</value></data>
+  <data name="text_2883" xml:space="preserve"><value>FrenRider attivato per il combattimento</value></data>
 </root>

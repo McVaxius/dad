@@ -9037,4 +9037,21 @@ Les lignes</value>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Redémarrer le planning après PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Nombre maximal de redémarrages après échec partiel</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Débogage uniquement : redémarrer tout le planning après une mission inachevée et un nettoyage sûr. Les vérifications quotidiennes et de niveau sont conservées. Un arrêt manuel n'est jamais relancé.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>Entrée {0} sur {1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Entrée {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>Répétition {0} sur {1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>{0} sur cette entrée</value></data>
+  <data name="text_2871" xml:space="preserve"><value>Démarrage des clients</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Chargement des personnages</value></data>
+  <data name="text_2873" xml:space="preserve"><value>En attente des dépendances</value></data>
+  <data name="text_2874" xml:space="preserve"><value>En attente des clients</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Préparation de l’entrée du planning</value></data>
+  <data name="text_2876" xml:space="preserve"><value>Ensuite : {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>En attente des participants</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Formation du groupe</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Préparation de l’outil de mission</value></data>
+  <data name="text_2880" xml:space="preserve"><value>En file d’attente pour la mission</value></data>
+  <data name="text_2881" xml:space="preserve"><value>En mission · en attente de la fin</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Finalisation de cette entrée</value></data>
+  <data name="text_2883" xml:space="preserve"><value>FrenRider activé pour le combat</value></data>
 </root>

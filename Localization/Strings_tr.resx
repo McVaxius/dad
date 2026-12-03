@@ -8995,4 +8995,21 @@
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>PartialFailure sonrası programı yeniden başlat</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Kısmi hata sonrası en fazla yeniden başlatma</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Yalnızca hata ayıklama: tamamlanmamış görev ve güvenli temizliğin ardından programın tamamını baştan başlatır. Mevcut günlük ödül ve seviye kontrolleri korunur. Elle durdurulan işler asla yeniden denenmez.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>{0}/{1} kayıt</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Kayıt {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>{0}/{1} tekrar</value></data>
+  <data name="text_2870" xml:space="preserve"><value>Bu kayıtta {0}</value></data>
+  <data name="text_2871" xml:space="preserve"><value>İstemciler başlatılıyor</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Karakterler yükleniyor</value></data>
+  <data name="text_2873" xml:space="preserve"><value>Bağımlılıklar bekleniyor</value></data>
+  <data name="text_2874" xml:space="preserve"><value>İstemciler bekleniyor</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Program kaydı hazırlanıyor</value></data>
+  <data name="text_2876" xml:space="preserve"><value>Sırada: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>Katılımcılar bekleniyor</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Grup kuruluyor</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Duty Finder hazırlanıyor</value></data>
+  <data name="text_2880" xml:space="preserve"><value>Duty Finder sırasında bekleniyor</value></data>
+  <data name="text_2881" xml:space="preserve"><value>Görevde · tamamlanması bekleniyor</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Bu kayıt tamamlanıyor</value></data>
+  <data name="text_2883" xml:space="preserve"><value>FrenRider savaş için etkinleştirildi</value></data>
 </root>

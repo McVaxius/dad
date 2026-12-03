@@ -8995,4 +8995,21 @@
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>PartialFailure पर शेड्यूल फिर शुरू करें</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>आंशिक विफलता पर अधिकतम पुनःप्रारंभ</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>केवल डीबग: अधूरी ड्यूटी और सुरक्षित सफ़ाई के बाद पूरा शेड्यूल शुरू से फिर चलाएँ। मौजूदा दैनिक इनाम और स्तर जाँच बनी रहती हैं। मैन्युअल रोक के बाद कभी दोबारा प्रयास नहीं होता।</value></data>
+  <data name="text_2867" xml:space="preserve"><value>प्रविष्टि {0}/{1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>प्रविष्टि {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>दोहराव {0}/{1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>इस प्रविष्टि पर {0}</value></data>
+  <data name="text_2871" xml:space="preserve"><value>क्लाइंट शुरू हो रहे हैं</value></data>
+  <data name="text_2872" xml:space="preserve"><value>पात्र लोड हो रहे हैं</value></data>
+  <data name="text_2873" xml:space="preserve"><value>निर्भरताओं की प्रतीक्षा है</value></data>
+  <data name="text_2874" xml:space="preserve"><value>क्लाइंट की प्रतीक्षा है</value></data>
+  <data name="text_2875" xml:space="preserve"><value>शेड्यूल प्रविष्टि तैयार हो रही है</value></data>
+  <data name="text_2876" xml:space="preserve"><value>अगला: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>प्रतिभागियों की प्रतीक्षा है</value></data>
+  <data name="text_2878" xml:space="preserve"><value>दल बन रहा है</value></data>
+  <data name="text_2879" xml:space="preserve"><value>ड्यूटी फ़ाइंडर तैयार हो रहा है</value></data>
+  <data name="text_2880" xml:space="preserve"><value>ड्यूटी फ़ाइंडर की कतार में</value></data>
+  <data name="text_2881" xml:space="preserve"><value>ड्यूटी में · पूरा होने की प्रतीक्षा है</value></data>
+  <data name="text_2882" xml:space="preserve"><value>यह प्रविष्टि पूरी हो रही है</value></data>
+  <data name="text_2883" xml:space="preserve"><value>युद्ध के लिए FrenRider सक्रिय है</value></data>
 </root>

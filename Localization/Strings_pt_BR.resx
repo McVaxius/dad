@@ -8995,4 +8995,21 @@
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Reiniciar agenda após PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Máximo de reinícios por falha parcial</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Somente depuração: reinicia toda a agenda após uma missão incompleta e uma limpeza segura. As verificações diárias e de nível são preservadas. Paradas manuais nunca são repetidas.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>Etapa {0} de {1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Etapa {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>Repetição {0} de {1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>{0} nesta etapa</value></data>
+  <data name="text_2871" xml:space="preserve"><value>Iniciando clientes</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Carregando personagens</value></data>
+  <data name="text_2873" xml:space="preserve"><value>Aguardando dependências</value></data>
+  <data name="text_2874" xml:space="preserve"><value>Aguardando clientes</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Preparando etapa do cronograma</value></data>
+  <data name="text_2876" xml:space="preserve"><value>A seguir: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>Aguardando participantes</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Formando grupo</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Preparando o Duty Finder</value></data>
+  <data name="text_2880" xml:space="preserve"><value>Aguardando na fila do Duty Finder</value></data>
+  <data name="text_2881" xml:space="preserve"><value>Na missão · aguardando a conclusão</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Finalizando esta etapa</value></data>
+  <data name="text_2883" xml:space="preserve"><value>FrenRider ativado para combate</value></data>
 </root>

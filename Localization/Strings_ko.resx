@@ -8998,4 +8998,21 @@
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>PartialFailure 후 스케줄 다시 시작</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>부분 실패 후 최대 재시작 횟수</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>디버그 전용: 콘텐츠가 미완료된 경우 안전한 정리 후 전체 스케줄을 처음부터 다시 시작합니다. 기존 일일 보상 및 레벨 확인은 유지됩니다. 수동으로 중지한 작업은 재시도하지 않습니다.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>항목 {0}/{1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>항목 {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>반복 {0}/{1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>이 항목의 경과 시간 {0}</value></data>
+  <data name="text_2871" xml:space="preserve"><value>클라이언트 시작 중</value></data>
+  <data name="text_2872" xml:space="preserve"><value>캐릭터 불러오는 중</value></data>
+  <data name="text_2873" xml:space="preserve"><value>필수 플러그인 대기 중</value></data>
+  <data name="text_2874" xml:space="preserve"><value>클라이언트 대기 중</value></data>
+  <data name="text_2875" xml:space="preserve"><value>일정 항목 준비 중</value></data>
+  <data name="text_2876" xml:space="preserve"><value>다음: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>참가자 대기 중</value></data>
+  <data name="text_2878" xml:space="preserve"><value>파티 구성 중</value></data>
+  <data name="text_2879" xml:space="preserve"><value>임무 찾기 준비 중</value></data>
+  <data name="text_2880" xml:space="preserve"><value>임무 찾기 매칭 대기 중</value></data>
+  <data name="text_2881" xml:space="preserve"><value>임무 진행 중 · 완료 대기</value></data>
+  <data name="text_2882" xml:space="preserve"><value>이 항목 마무리 중</value></data>
+  <data name="text_2883" xml:space="preserve"><value>전투용 FrenRider 활성화됨</value></data>
 </root>

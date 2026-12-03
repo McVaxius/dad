@@ -12,7 +12,7 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
 {
     private readonly MaterialWindowMotion motion = new();
     private readonly MaterialWindowLock movementLock = new();
-    private static readonly Vector2 MinimumWindowSize = new(440f, 320f);
+    private static readonly Vector2 MinimumWindowSize = new(440f, 245f);
     private static readonly TimeSpan ConfirmationWindow = TimeSpan.FromSeconds(5);
     private readonly Plugin plugin;
     private Vector2? pendingPosition;
@@ -29,7 +29,7 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
             MinimumSize = MinimumWindowSize,
             MaximumSize = new Vector2(1100f, 1200f),
         };
-        Size = new Vector2(460f, 650f);
+        Size = plugin.Configuration.UiCompact ? new Vector2(460f, 280f) : new Vector2(530f, 345f);
         SizeCondition = ImGuiCond.FirstUseEver;
         TitleBarButtons.Add(new()
         {
@@ -82,9 +82,30 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
         if (MaterialTheme.Current.IsLcars) MaterialLcars.Header(UiText.T(WindowName.Split("##", 2)[0]));
         ApplyPendingPositionChange();
         var snapshot = plugin.BuildMiniStatusSnapshot();
+        DrawSummary(snapshot);
+        ImGui.Separator();
+        var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+        var showDetails = UiGui.TreeNode("Details");
+        if (showDetails)
+            ImGui.TreePop();
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var scale = MaterialTheme.Metrics.Scale;
+        var stopLabel = IsPending("stop-all") ? "Confirm Stop all" : "Stop all";
+        var actionsWidth = MathF.Ceiling(DadUi.IconButtonWidth("Open full DAD") * scale)
+            + MathF.Ceiling(DadUi.IconButtonWidth(stopLabel) * scale) + gap + 1f;
+        if (ImGui.GetItemRectMax().X + gap + actionsWidth <= right)
+        {
+            ImGui.SameLine();
+            ImGui.SetCursorScreenPos(new Vector2(right - actionsWidth, ImGui.GetCursorScreenPos().Y));
+        }
+        if (DadUi.IconButton("Open full DAD", MaterialIcon.ExternalLink))
+            plugin.OpenMainUi();
+        DrawEmergencyStop(stopLabel);
+        if (!showDetails)
+            return;
+
         DrawHeader(snapshot);
         DrawRun(snapshot);
-        DrawEmergencyStop();
         var autoPartyNeedsAttention = !string.IsNullOrWhiteSpace(snapshot.AutoParty.FirstBlocker) || IsPending("autoparty-disband");
         if (UiGui.CollapsingHeader("AutoParty", autoPartyNeedsAttention ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None))
             DrawAutoParty(snapshot.AutoParty);
@@ -164,9 +185,6 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
     private void DrawNavigationControls()
     {
         ImGui.Spacing();
-        if (DadUi.IconButton("Open full DAD",MaterialIcon.ExternalLink, DadUiTone.Accent))
-            plugin.OpenMainUi();
-        DadUi.SameLineIfFits(DadUi.IconButtonWidth("Generate issue report"));
         if (DadUi.IconButton("Generate issue report",MaterialIcon.Document))
             plugin.GenerateIssueReport();
     }
@@ -226,11 +244,10 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
         DadUi.EndCard(flat: true);
     }
 
-    private void DrawEmergencyStop()
+    private void DrawEmergencyStop(string stopLabel)
     {
-        ImGui.Spacing();
-        var stopLabel = IsPending("stop-all") ? "Confirm Stop all" : "Stop all";
-        if (DadUi.IconButton(stopLabel,MaterialIcon.Stop, DadUiTone.Danger, new Vector2(-1f, 32f)))
+        DadUi.SameLineIfFits(DadUi.IconButtonWidth(stopLabel));
+        if (DadUi.IconButton(stopLabel, MaterialIcon.Stop, DadUiTone.Danger))
         {
             Guarded("stop-all", () =>
             {
@@ -240,6 +257,123 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
         }
         if (IsPending("stop-all"))
             DrawStateText("Click Confirm Stop all within five seconds.", MiniState.Warning);
+    }
+
+    private static void DrawSummary(DadMiniStatusSnapshot snapshot)
+    {
+        var schedule = snapshot.Schedule.ActiveRun;
+        var run = snapshot.DisplayRun;
+        if (!schedule.IsActive && (schedule.Status != DadScheduleRunStatus.Blocked || Plugin.IsBusy(run)))
+        {
+            DrawSummaryHeader(string.IsNullOrWhiteSpace(run.ActiveTaskName) ? "Current activity" : run.ActiveTaskName,
+                run.Status.ToString(), ToneForRun(run));
+            if (run.Status != DadRunStatus.Idle)
+                DrawCurrentAction(run);
+            return;
+        }
+
+        var cursor = DadScheduleCursorFormatter.Resolve(schedule, snapshot.Schedule.Schedules);
+        var scheduler = snapshot.SchedulerQueue.ActiveState;
+        var job = !string.IsNullOrEmpty(schedule.ActiveSchedulerJobId) && schedule.ActiveSchedulerJobId == scheduler.JobId
+            ? scheduler : null;
+        var belongsToEntry = !string.IsNullOrEmpty(run.RequestId)
+            && (run.RequestId == schedule.ActivePlannerRequestId || run.RequestId == job?.PlannerRequestId);
+        var blocked = schedule.Status == DadScheduleRunStatus.Blocked
+            || belongsToEntry && DadOperatorPhaseText.HasBlockingFailure(run)
+            || job?.Phase is DadSchedulerPresetPhase.Blocked or DadSchedulerPresetPhase.TimedOut;
+        DrawSummaryHeader(cursor.ScheduleName, blocked ? "Blocked" : schedule.Status.ToString(),
+            blocked ? DadUiTone.Danger : DadUiTone.Success);
+
+        if (cursor.EntryPosition > 0)
+        {
+            using (UiText.Font(DadPresentation.Compact ? UiFontRole.BodyStrong : UiFontRole.Title))
+            using (new DadPresentation.FontScaleScope(DadPresentation.Compact ? 1f : .67f))
+                UiGui.TextWrapped(cursor.EntryTotal > 0
+                    ? UiText.F("Entry {0} of {1}", cursor.EntryPosition, cursor.EntryTotal)
+                    : UiText.F("Entry {0}", cursor.EntryPosition));
+        }
+
+        var started = job?.StartedAtUtc ?? (belongsToEntry ? run.CurrentExecutorStatus.StartedAtUtc : null);
+        if (started.HasValue && started.Value != default)
+        {
+            using var caption = UiText.Font(UiFontRole.Caption);
+            var elapsed = UiText.F("{0} on this entry", FormatDuration((schedule.CompletedAtUtc ?? snapshot.GeneratedAtUtc) - started.Value));
+            DadUi.SameLineIfFits(MaterialText.Measure(elapsed).X / MaterialTheme.Metrics.Scale);
+            UiGui.TextWrapped(elapsed);
+        }
+
+        if (schedule.TotalEntryExecutions > 0)
+            ImGui.ProgressBar(Math.Clamp((float)schedule.CompletedEntryExecutions / schedule.TotalEntryExecutions, 0, 1),
+                new Vector2(-1, 6 * MaterialTheme.Metrics.Scale), string.Empty);
+
+        using (UiText.Font(UiFontRole.BodyStrong))
+            UiGui.TextWrapped(cursor.PresetName);
+        if (cursor.RepeatTotal > 1)
+            UiGui.TextDisabled(UiText.F("Repeat {0} of {1}", cursor.RepeatIteration, cursor.RepeatTotal));
+
+        if (schedule.Status == DadScheduleRunStatus.Blocked)
+            DrawStateText(string.IsNullOrWhiteSpace(schedule.BlockedReason) ? schedule.Summary : schedule.BlockedReason, MiniState.Bad);
+        else if (belongsToEntry)
+            DrawCurrentAction(run);
+        else if (job is not null && !string.IsNullOrWhiteSpace(job.BlockedReason))
+            DrawStateText(job.BlockedReason, blocked ? MiniState.Bad : MiniState.Warning);
+        else
+            UiGui.TextWrapped(job?.Phase switch
+            {
+                DadSchedulerPresetPhase.LaunchingClients => "Launching clients",
+                DadSchedulerPresetPhase.LoadingCharacters => "Loading characters",
+                DadSchedulerPresetPhase.WaitingForDependencies => "Waiting for dependencies",
+                DadSchedulerPresetPhase.WaitingForHeartbeat => "Waiting for clients",
+                _ => "Preparing schedule entry",
+            });
+
+        if (schedule.IsActive && !blocked && cursor.NextPresetName.Length > 0)
+        {
+            ImGui.Separator();
+            UiGui.TextWrapped(UiText.F("Next {0}", cursor.NextPresetName));
+        }
+    }
+
+    private static void DrawSummaryHeader(string title, string status, DadUiTone tone)
+    {
+        var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+        UiGui.TextWrapped(title);
+        var width = DadUi.BadgeWidth(status) * MaterialTheme.Metrics.Scale;
+        if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + width <= right)
+        {
+            ImGui.SameLine();
+            ImGui.SetCursorScreenPos(new Vector2(right - width, ImGui.GetCursorScreenPos().Y));
+        }
+        DadUi.Badge(status, tone);
+    }
+
+    private static void DrawCurrentAction(DadRunResult run)
+    {
+        var reason = string.IsNullOrWhiteSpace(run.CurrentExecutorStatus.BlockedReason)
+            ? run.BlockedReason : run.CurrentExecutorStatus.BlockedReason;
+        if (!string.IsNullOrWhiteSpace(reason))
+        {
+            DrawStateText(reason, DadOperatorPhaseText.HasBlockingFailure(run) ? MiniState.Bad : MiniState.Warning);
+            return;
+        }
+
+        var phase = run.CurrentExecutorStatus.IsActive && run.CurrentExecutorStatus.Phase != DadRunPhase.Idle
+            ? run.CurrentExecutorStatus.Phase : run.Phase;
+        var action = phase switch
+        {
+            DadRunPhase.DiscoveringParticipants or DadRunPhase.WaitingForReadiness => "Waiting for participants",
+            DadRunPhase.ClaimingSlots or DadRunPhase.AssemblingParty => "Forming party",
+            DadRunPhase.QueuePreparing or DadRunPhase.QueueStarting => "Preparing Duty Finder",
+            DadRunPhase.WaitingForQueuePop => "Waiting for Duty Finder queue",
+            DadRunPhase.InDutyOrTask when DadOperatorPhaseText.GetPhaseLabel(run) == "Duty" => "In duty · waiting for completion",
+            DadRunPhase.PostRunStabilizing or DadRunPhase.RequeueOrComplete or DadRunPhase.TearingDownParty or DadRunPhase.Finalizing => "Finishing this entry",
+            _ => string.IsNullOrWhiteSpace(run.ActiveTaskName) ? DadOperatorPhaseText.GetPhaseLabel(run) : run.ActiveTaskName,
+        };
+        using (UiText.Font(UiFontRole.BodyStrong))
+            UiGui.TextWrapped(action);
+        if (phase == DadRunPhase.InDutyOrTask
+            && run.CurrentExecutorStatus.Summary.StartsWith("Use FrenRider mode sent /fr on", StringComparison.Ordinal))
+            UiGui.TextDisabled("FrenRider enabled for combat");
     }
 
     private void DrawRun(DadMiniStatusSnapshot snapshot)

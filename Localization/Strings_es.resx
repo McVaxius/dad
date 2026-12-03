@@ -9040,4 +9040,21 @@ Bloqueador(es) de lista</value>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Reiniciar el programa tras PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Máximo de reinicios por fallo parcial</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Solo depuración: reinicia todo el programa tras una misión incompleta y una limpieza segura. Se conservan las comprobaciones diarias y de nivel. Nunca se reintenta una parada manual.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>Entrada {0} de {1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Entrada {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>Repetición {0} de {1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>{0} en esta entrada</value></data>
+  <data name="text_2871" xml:space="preserve"><value>Iniciando clientes</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Cargando personajes</value></data>
+  <data name="text_2873" xml:space="preserve"><value>Esperando dependencias</value></data>
+  <data name="text_2874" xml:space="preserve"><value>Esperando clientes</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Preparando la entrada del programa</value></data>
+  <data name="text_2876" xml:space="preserve"><value>Siguiente: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>Esperando participantes</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Formando grupo</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Preparando el buscador de deberes</value></data>
+  <data name="text_2880" xml:space="preserve"><value>Esperando turno en el buscador de deberes</value></data>
+  <data name="text_2881" xml:space="preserve"><value>En el deber · esperando a que termine</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Finalizando esta entrada</value></data>
+  <data name="text_2883" xml:space="preserve"><value>FrenRider activado para el combate</value></data>
 </root>

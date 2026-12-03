@@ -8995,4 +8995,21 @@
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Mulai ulang jadwal saat PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Maksimum mulai ulang akibat kegagalan parsial</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Khusus debug: mulai ulang seluruh jadwal setelah tugas yang belum selesai dan pembersihan aman. Pemeriksaan hadiah harian dan level tetap dipertahankan. Penghentian manual tidak pernah dicoba ulang.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>Entri {0} dari {1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Entri {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>Pengulangan {0} dari {1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>{0} pada entri ini</value></data>
+  <data name="text_2871" xml:space="preserve"><value>Membuka klien</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Memuat karakter</value></data>
+  <data name="text_2873" xml:space="preserve"><value>Menunggu dependensi</value></data>
+  <data name="text_2874" xml:space="preserve"><value>Menunggu klien</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Menyiapkan entri jadwal</value></data>
+  <data name="text_2876" xml:space="preserve"><value>Berikutnya: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>Menunggu peserta</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Membentuk grup</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Menyiapkan Duty Finder</value></data>
+  <data name="text_2880" xml:space="preserve"><value>Menunggu antrean Duty Finder</value></data>
+  <data name="text_2881" xml:space="preserve"><value>Dalam duty · menunggu selesai</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Menyelesaikan entri ini</value></data>
+  <data name="text_2883" xml:space="preserve"><value>FrenRider diaktifkan untuk pertempuran</value></data>
 </root>

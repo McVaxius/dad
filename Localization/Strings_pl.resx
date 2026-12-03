@@ -8995,4 +8995,21 @@
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Uruchom harmonogram ponownie po PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Maksymalna liczba restartów po częściowym błędzie</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Tylko debugowanie: uruchom cały harmonogram od początku po niedokończonym zadaniu i bezpiecznym sprzątaniu. Dotychczasowe kontrole nagród dziennych i poziomu pozostają bez zmian. Ręczne zatrzymanie nigdy nie powoduje ponowienia.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>Pozycja {0} z {1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Pozycja {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>Powtórzenie {0} z {1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>{0} przy tej pozycji</value></data>
+  <data name="text_2871" xml:space="preserve"><value>Uruchamianie klientów</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Wczytywanie postaci</value></data>
+  <data name="text_2873" xml:space="preserve"><value>Oczekiwanie na zależności</value></data>
+  <data name="text_2874" xml:space="preserve"><value>Oczekiwanie na klientów</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Przygotowywanie pozycji harmonogramu</value></data>
+  <data name="text_2876" xml:space="preserve"><value>Następnie: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>Oczekiwanie na uczestników</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Tworzenie drużyny</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Przygotowywanie Duty Finder</value></data>
+  <data name="text_2880" xml:space="preserve"><value>Oczekiwanie w kolejce Duty Finder</value></data>
+  <data name="text_2881" xml:space="preserve"><value>W instancji · oczekiwanie na ukończenie</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Kończenie tej pozycji</value></data>
+  <data name="text_2883" xml:space="preserve"><value>FrenRider włączony do walki</value></data>
 </root>

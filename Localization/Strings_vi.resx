@@ -8995,4 +8995,21 @@
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Khởi động lại lịch khi PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Số lần khởi động lại tối đa khi lỗi một phần</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Chỉ gỡ lỗi: chạy lại toàn bộ lịch sau nhiệm vụ chưa hoàn thành và dọn dẹp an toàn. Giữ nguyên kiểm tra thưởng hằng ngày và cấp độ. Không bao giờ thử lại sau khi dừng thủ công.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>Mục {0}/{1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Mục {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>Lặp lần {0}/{1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>{0} ở mục này</value></data>
+  <data name="text_2871" xml:space="preserve"><value>Đang mở ứng dụng khách</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Đang tải nhân vật</value></data>
+  <data name="text_2873" xml:space="preserve"><value>Đang chờ các phần phụ thuộc</value></data>
+  <data name="text_2874" xml:space="preserve"><value>Đang chờ ứng dụng khách</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Đang chuẩn bị mục lịch</value></data>
+  <data name="text_2876" xml:space="preserve"><value>Tiếp theo: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>Đang chờ người tham gia</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Đang lập đội</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Đang chuẩn bị Duty Finder</value></data>
+  <data name="text_2880" xml:space="preserve"><value>Đang chờ hàng đợi Duty Finder</value></data>
+  <data name="text_2881" xml:space="preserve"><value>Trong nhiệm vụ · đang chờ hoàn tất</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Đang hoàn tất mục này</value></data>
+  <data name="text_2883" xml:space="preserve"><value>Đã bật FrenRider để chiến đấu</value></data>
 </root>

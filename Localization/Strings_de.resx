@@ -8998,4 +8998,21 @@ Nur</value>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Schedule bei PartialFailure neu starten</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Maximale Neustarts bei PartialFailure</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Nur Debug: Nach einer unvollständigen Duty und sicherem Cleanup den gesamten Schedule neu starten. Bestehende Daily- und Level-Prüfungen bleiben erhalten. Manuelle Stops werden nie wiederholt.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>Eintrag {0} von {1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Eintrag {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>Wiederholung {0} von {1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>{0} für diesen Eintrag</value></data>
+  <data name="text_2871" xml:space="preserve"><value>Clients werden gestartet</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Charaktere werden geladen</value></data>
+  <data name="text_2873" xml:space="preserve"><value>Warten auf Abhängigkeiten</value></data>
+  <data name="text_2874" xml:space="preserve"><value>Warten auf Clients</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Zeitplaneintrag wird vorbereitet</value></data>
+  <data name="text_2876" xml:space="preserve"><value>Als Nächstes: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>Warten auf Teilnehmer</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Gruppe wird gebildet</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Inhaltssuche wird vorbereitet</value></data>
+  <data name="text_2880" xml:space="preserve"><value>Warten in der Inhaltssuche</value></data>
+  <data name="text_2881" xml:space="preserve"><value>Im Inhalt · Warten auf Abschluss</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Eintrag wird abgeschlossen</value></data>
+  <data name="text_2883" xml:space="preserve"><value>FrenRider für den Kampf aktiviert</value></data>
 </root>

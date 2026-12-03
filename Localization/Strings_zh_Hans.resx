@@ -9003,4 +9003,21 @@
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>PartialFailure 后重新开始计划</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>部分失败后的最大重启次数</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>仅限调试：任务未完成时，在安全清理后从头重新执行整个计划。保留现有的每日奖励及等级检查。手动停止后绝不重试。</value></data>
+  <data name="text_2867" xml:space="preserve"><value>第 {0} 项，共 {1} 项</value></data>
+  <data name="text_2868" xml:space="preserve"><value>第 {0} 项</value></data>
+  <data name="text_2869" xml:space="preserve"><value>第 {0} 次，共 {1} 次</value></data>
+  <data name="text_2870" xml:space="preserve"><value>本项已用时 {0}</value></data>
+  <data name="text_2871" xml:space="preserve"><value>正在启动客户端</value></data>
+  <data name="text_2872" xml:space="preserve"><value>正在加载角色</value></data>
+  <data name="text_2873" xml:space="preserve"><value>正在等待依赖项</value></data>
+  <data name="text_2874" xml:space="preserve"><value>正在等待客户端</value></data>
+  <data name="text_2875" xml:space="preserve"><value>正在准备计划项</value></data>
+  <data name="text_2876" xml:space="preserve"><value>下一项：{0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>正在等待参与者</value></data>
+  <data name="text_2878" xml:space="preserve"><value>正在组队</value></data>
+  <data name="text_2879" xml:space="preserve"><value>正在准备任务搜索器</value></data>
+  <data name="text_2880" xml:space="preserve"><value>正在等待任务匹配</value></data>
+  <data name="text_2881" xml:space="preserve"><value>副本进行中 · 等待完成</value></data>
+  <data name="text_2882" xml:space="preserve"><value>正在结束本项</value></data>
+  <data name="text_2883" xml:space="preserve"><value>已启用 FrenRider 进行战斗</value></data>
 </root>

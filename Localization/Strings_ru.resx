@@ -9024,4 +9024,21 @@
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Перезапускать расписание при PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Максимум перезапусков при частичном сбое</value></data>
   <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Только отладка: перезапуск всего расписания после незавершённого задания и безопасной очистки. Проверки ежедневных наград и уровней сохраняются. Ручная остановка никогда не вызывает повторный запуск.</value></data>
+  <data name="text_2867" xml:space="preserve"><value>Пункт {0} из {1}</value></data>
+  <data name="text_2868" xml:space="preserve"><value>Пункт {0}</value></data>
+  <data name="text_2869" xml:space="preserve"><value>Повтор {0} из {1}</value></data>
+  <data name="text_2870" xml:space="preserve"><value>{0} на этом пункте</value></data>
+  <data name="text_2871" xml:space="preserve"><value>Запуск клиентов</value></data>
+  <data name="text_2872" xml:space="preserve"><value>Загрузка персонажей</value></data>
+  <data name="text_2873" xml:space="preserve"><value>Ожидание зависимостей</value></data>
+  <data name="text_2874" xml:space="preserve"><value>Ожидание клиентов</value></data>
+  <data name="text_2875" xml:space="preserve"><value>Подготовка пункта расписания</value></data>
+  <data name="text_2876" xml:space="preserve"><value>Далее: {0}</value></data>
+  <data name="text_2877" xml:space="preserve"><value>Ожидание участников</value></data>
+  <data name="text_2878" xml:space="preserve"><value>Формирование группы</value></data>
+  <data name="text_2879" xml:space="preserve"><value>Подготовка Duty Finder</value></data>
+  <data name="text_2880" xml:space="preserve"><value>Ожидание в очереди Duty Finder</value></data>
+  <data name="text_2881" xml:space="preserve"><value>В задании · ожидание завершения</value></data>
+  <data name="text_2882" xml:space="preserve"><value>Завершение этого пункта</value></data>
+  <data name="text_2883" xml:space="preserve"><value>FrenRider включён для боя</value></data>
 </root>
