@@ -1,3 +1,8 @@
+## 2026-12-04 - DTR commands (2.1.0.21)
+
+- **Added DTR commands.** Use `/dad dtron` or `/dad dtroff` to show or hide this plugin's server info bar entry.
+- **Updated DAD Mini.** The title bar labels preset progress as `p:x/y` and schedule progress as `s:x/y`.
+
 2026-12-04 - 2.1.0.20 - Schedule resume
 
 - **Fixed schedule resume.** In **Schedules**, use **Resume from failed entry** to retry the saved entry and repeat with completed entries preserved.

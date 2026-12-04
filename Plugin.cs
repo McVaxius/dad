@@ -659,13 +659,13 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void DrawAppearanceTitleBarPopups()
     {
-        var status = TitlebarStatus();
+        var (status, miniStatus) = BuildTitlebarStatuses();
         foreach (var owner in appearanceTitleBars.Keys)
         {
             if (!owner.IsOpen) continue;
             var title = owner is MainWindow ? PluginInfo.DisplayName + " " + (typeof(Plugin).Assembly.GetName().Version?.ToString() ?? "0.0.0.0")
                 : UiText.T(owner.WindowName.Split("##", 2)[0]);
-            UiGui.PaintTitleWithImageAndStatus(owner, title, status);
+            UiGui.PaintTitleWithImageAndStatus(owner, title, owner is DadMiniStatusWindow ? miniStatus : status);
         }
         foreach (var (owner, actions) in appearanceTitleBars)
         {
@@ -674,25 +674,48 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
-    private MaterialTitlebarStatus? TitlebarStatus()
+    private (MaterialTitlebarStatus? Standard, MaterialTitlebarStatus? Mini) BuildTitlebarStatuses()
     {
-        if (!Configuration.UiShowTitlebarStatus) return null;
+        if (!Configuration.UiShowTitlebarStatus || !appearanceTitleBars.Keys.Any(owner => owner.IsOpen))
+            return (null, null);
+
         var snapshot = BuildMiniStatusSnapshot();
         var run = snapshot.DisplayRun;
         var state = UiText.T(run.Status.ToString());
         var stage = UiText.T(DadOperatorPhaseText.GetPhaseLabel(run));
         var progress = run.TotalTaskCount > 0 ? $"{run.CompletedTaskCount}/{run.TotalTaskCount}" : string.Empty;
-        var slots = snapshot.SchedulerQueue.ActiveState.Slots;
-        var crew = snapshot.SchedulerQueue.ActiveState.IsActive && slots.Count > 0
+        var scheduler = snapshot.SchedulerQueue.ActiveState;
+        var slots = scheduler.Slots;
+        var crew = scheduler.IsActive && slots.Count > 0
             ? UiText.T("Crew ready") + $": {slots.Count(slot => slot.Ready)}/{slots.Count}" : string.Empty;
-        var concise = string.Join(" | ", new[] { state, progress, crew }.Where(value => !string.IsNullOrWhiteSpace(value)));
         var action = FormatOperatorTextForChat(UiText.T(run.ActiveTaskName));
-        var detailed = string.Join(" | ", new[] { concise, stage, action, UiText.T(run.BlockedReason) }.Where(value => !string.IsNullOrWhiteSpace(value)));
-        var tooltip = FormatOperatorTextForChat(string.Join("\n", detailed, UiText.T(run.ActiveTaskStatus), UiText.T(run.Summary),
-            UiText.T(run.BlockedReason), UiText.T(run.FailureReason), UiText.T(snapshot.SchedulerQueue.ActiveState.Summary),
-            UiText.T(snapshot.SchedulerQueue.ActiveState.BlockedReason)));
         Vector4? color = run.Status is DadRunStatus.Failed or DadRunStatus.TimedOut ? MaterialTheme.Current.Colors.Error : null;
-        return new(Configuration.UiDetailedTitlebarStatus ? detailed : concise, state, tooltip, color);
+
+        var standard = BuildStatus(progress, state);
+        if (!miniStatusWindow.IsOpen)
+            return (standard, null);
+
+        var schedule = snapshot.Schedule.ActiveRun;
+        var showSchedule = schedule.IsActive || (schedule.Status == DadScheduleRunStatus.Blocked && !IsBusy(run));
+        var scheduleProgress = showSchedule && schedule.TotalEntryExecutions > 0
+            ? $"s:{schedule.CompletedEntryExecutions}/{schedule.TotalEntryExecutions}" : string.Empty;
+        var belongsToScheduleEntry = !string.IsNullOrEmpty(run.RequestId)
+            && (run.RequestId == schedule.ActivePlannerRequestId
+                || (scheduler.JobId == schedule.ActiveSchedulerJobId && run.RequestId == scheduler.PlannerRequestId));
+        var presetProgress = progress.Length > 0 && (!showSchedule || belongsToScheduleEntry)
+            ? $"p:{progress}" : string.Empty;
+        var miniProgress = string.Join(" ", new[] { presetProgress, scheduleProgress }.Where(value => value.Length > 0));
+        return (standard, BuildStatus(miniProgress, miniProgress.Length > 0 ? miniProgress : state));
+
+        MaterialTitlebarStatus BuildStatus(string counter, string shortText)
+        {
+            var concise = string.Join(" | ", new[] { state, counter, crew }.Where(value => !string.IsNullOrWhiteSpace(value)));
+            var detailed = string.Join(" | ", new[] { concise, stage, action, UiText.T(run.BlockedReason) }.Where(value => !string.IsNullOrWhiteSpace(value)));
+            var tooltip = FormatOperatorTextForChat(string.Join("\n", detailed, UiText.T(run.ActiveTaskStatus), UiText.T(run.Summary),
+                UiText.T(run.BlockedReason), UiText.T(run.FailureReason), UiText.T(scheduler.Summary),
+                UiText.T(scheduler.BlockedReason)));
+            return new(Configuration.UiDetailedTitlebarStatus ? detailed : concise, shortText, tooltip, color);
+        }
     }
 
     private bool DrawColourEditor(string id)
@@ -5309,6 +5332,14 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (TryAppearanceCommand(arguments)) return;
         var trimmed = arguments.Trim();
+        if (trimmed.Equals("dtron", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("dtroff", StringComparison.OrdinalIgnoreCase))
+        {
+            Configuration.DtrBarEnabled = trimmed.Equals("dtron", StringComparison.OrdinalIgnoreCase);
+            Configuration.Save();
+            UpdateDtrBar();
+            return;
+        }
 
         if (trimmed.Equals("config", StringComparison.OrdinalIgnoreCase))
         {
