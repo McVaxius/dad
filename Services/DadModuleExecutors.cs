@@ -237,7 +237,7 @@ public sealed class DadDutySupportExecutor(
 {
     private static readonly TimeSpan LeaveRetryCooldown = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan PostDutyStabilizeDuration = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan ExitCompletionGraceDuration = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ExitCompletionGraceDuration = TimeSpan.FromMinutes(5);
 
     private DadModuleExecutionStatusDto status = new();
     private DadNpcDutyResolvedContent? resolvedContent;
@@ -913,7 +913,7 @@ public sealed class DadTrustExecutor(
     DadCombatRotationService combatRotationService) : IDadModuleExecutor
 {
     private static readonly TimeSpan PostDutyStabilizeDuration = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan ExitCompletionGraceDuration = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ExitCompletionGraceDuration = TimeSpan.FromMinutes(5);
 
     private DadModuleExecutionStatusDto status = new();
     private DadNpcDutyResolvedContent? resolvedContent;

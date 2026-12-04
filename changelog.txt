@@ -1,3 +1,7 @@
+2026-12-04 - 2.1.0.19 - Duty completion grace period
+
+- **Extended the duty completion grace period.** DAD waits up to five minutes for a matching completion event after a duty exit before marking the duty abandoned.
+
 2026-12-03 - 2.1.0.18 - DAD Mini schedule summary
 
 - **Updated DAD Mini.** See the current schedule entry, progress, elapsed time, current action, and next preset at a glance. Open **Details** for the existing status and controls. **Stop all** stays visible.

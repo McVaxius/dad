@@ -7,7 +7,7 @@ public sealed class DadLocalDutyExecutor(
     DadCombatRotationService combatRotationService) : IDadModuleExecutor
 {
     private static readonly TimeSpan PostDutyStabilizeDuration = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan ExitCompletionGraceDuration = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ExitCompletionGraceDuration = TimeSpan.FromMinutes(5);
 
     private DadModuleExecutionStatusDto status = new();
     private DadLocalDutyResolvedContent? resolvedContent;

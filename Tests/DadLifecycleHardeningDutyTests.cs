@@ -34,23 +34,23 @@ public sealed class DadLifecycleHardeningDutyTests
             true,
             DateTime.MinValue,
             now,
-            TimeSpan.FromSeconds(10));
+            TimeSpan.FromMinutes(5));
 
         Assert.Equal(DadDutyExitDisposition.WaitingForCompletion, decision.Disposition);
-        Assert.Equal(now.AddSeconds(10), decision.GraceDeadlineUtc);
+        Assert.Equal(now.AddMinutes(5), decision.GraceDeadlineUtc);
     }
 
     [Fact]
     public void DelayedCompletionWithinExitGraceCompletesTheExit()
     {
-        var deadline = new DateTime(2026, 8, 2, 12, 0, 10, DateTimeKind.Utc);
+        var deadline = new DateTime(2026, 8, 2, 12, 5, 0, DateTimeKind.Utc);
         var completed = DadDutyLifecycleRules.ObserveDutyCompleted(
             enteredDuty: true,
             alreadyCompleted: false,
             freshCompletionEvidence: true);
 
         var decision = DadDutyLifecycleRules.EvaluateExit(
-            true, completed, true, deadline, deadline.AddTicks(-1), TimeSpan.FromSeconds(10));
+            true, completed, true, deadline, deadline.AddTicks(-1), TimeSpan.FromMinutes(5));
 
         Assert.Equal(DadDutyExitDisposition.Completed, decision.Disposition);
     }
@@ -58,14 +58,14 @@ public sealed class DadLifecycleHardeningDutyTests
     [Fact]
     public void CompletionAtExitGraceDeadlineWinsBeforeAbandonment()
     {
-        var deadline = new DateTime(2026, 8, 2, 12, 0, 10, DateTimeKind.Utc);
+        var deadline = new DateTime(2026, 8, 2, 12, 5, 0, DateTimeKind.Utc);
         var completed = DadDutyLifecycleRules.ObserveDutyCompleted(
             enteredDuty: true,
             alreadyCompleted: false,
             freshCompletionEvidence: true);
 
         var decision = DadDutyLifecycleRules.EvaluateExit(
-            true, completed, true, deadline, deadline, TimeSpan.FromSeconds(10));
+            true, completed, true, deadline, deadline, TimeSpan.FromMinutes(5));
 
         Assert.Equal(DadDutyExitDisposition.Completed, decision.Disposition);
     }
@@ -73,14 +73,14 @@ public sealed class DadLifecycleHardeningDutyTests
     [Fact]
     public void ExitWithoutCompletionRemainsAbandonedAfterGraceDeadline()
     {
-        var deadline = new DateTime(2026, 8, 2, 12, 0, 10, DateTimeKind.Utc);
+        var deadline = new DateTime(2026, 8, 2, 12, 5, 0, DateTimeKind.Utc);
         var completed = DadDutyLifecycleRules.ObserveDutyCompleted(
             enteredDuty: true,
             alreadyCompleted: false,
             freshCompletionEvidence: false);
 
         var decision = DadDutyLifecycleRules.EvaluateExit(
-            true, completed, true, deadline, deadline, TimeSpan.FromSeconds(10));
+            true, completed, true, deadline, deadline, TimeSpan.FromMinutes(5));
 
         Assert.Equal(DadDutyExitDisposition.Abandoned, decision.Disposition);
     }
@@ -245,7 +245,7 @@ public sealed class DadLifecycleHardeningDutyTests
         foreach (var source in new[] { premade, local, dutySupport, trust })
         {
             Assert.Contains("DadDutyLifecycleRules.EvaluateExit", source, StringComparison.Ordinal);
-            Assert.Contains("ExitCompletionGraceDuration = TimeSpan.FromSeconds(10)", source, StringComparison.Ordinal);
+            Assert.Contains("ExitCompletionGraceDuration = TimeSpan.FromMinutes(5)", source, StringComparison.Ordinal);
             Assert.Contains("exitCompletionGraceUntilUtc = DateTime.MinValue", source, StringComparison.Ordinal);
             Assert.Contains("waiting for delayed completion", source, StringComparison.Ordinal);
         }
