@@ -957,6 +957,7 @@ public sealed partial class DadSchedulerService
         if (!startRetry)
             return result;
 
+        FreezeScheduleMemberSettings(schedule, retryState);
         configuration.ActiveScheduleRun = retryState;
         schedule.LastRunStartedAtUtc = retryState.StartedAtUtc;
         schedule.LastRunStatus = retryState.Status;
@@ -6035,12 +6036,7 @@ public sealed partial class DadSchedulerService
         DateTime now)
     {
         var state = DadScheduleRules.StartRun(schedule, dryRun, manualRun, requestedBy, now);
-        state.HasFrozenMemberSettings = true;
-        var groups = configuration.PlannerGroups.Where(group => schedule.Entries.Any(entry => string.Equals(entry.GroupId, group.GroupId, StringComparison.OrdinalIgnoreCase))).ToList();
-        state.FrozenMemberAssignments = groups.SelectMany(DadShoppingAssociationRules.FreezePlanAll).ToList();
-        state.FrozenMemberAssignments.AddRange(DadShoppingAssociationRules.FreezeScheduleAll(schedule));
-        state.FrozenCompletionActions = groups.ToDictionary(group => group.GroupId,
-            group => DadCompletionActionSnapshots.Resolve(group.CompletionActions, configuration.CompletionActions), StringComparer.OrdinalIgnoreCase);
+        FreezeScheduleMemberSettings(schedule, state);
         schedule.LastRunStartedAtUtc = now;
         schedule.LastRunStatus = state.Status;
         schedule.LastSummary = state.Summary;
@@ -6070,6 +6066,16 @@ public sealed partial class DadSchedulerService
 
         configuration.ActiveScheduleRun = state;
         return state;
+    }
+
+    private void FreezeScheduleMemberSettings(DadScheduleDefinition schedule, DadScheduleRunState state)
+    {
+        state.HasFrozenMemberSettings = true;
+        var groups = configuration.PlannerGroups.Where(group => schedule.Entries.Any(entry => string.Equals(entry.GroupId, group.GroupId, StringComparison.OrdinalIgnoreCase))).ToList();
+        state.FrozenMemberAssignments = groups.SelectMany(DadShoppingAssociationRules.FreezePlanAll).ToList();
+        state.FrozenMemberAssignments.AddRange(DadShoppingAssociationRules.FreezeScheduleAll(schedule));
+        state.FrozenCompletionActions = groups.ToDictionary(group => group.GroupId,
+            group => DadCompletionActionSnapshots.Resolve(group.CompletionActions, configuration.CompletionActions), StringComparer.OrdinalIgnoreCase);
     }
 
     private void BlockActiveScheduleRun(

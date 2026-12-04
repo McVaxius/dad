@@ -17,6 +17,42 @@ public sealed class DadScheduleDutyExitRetryRuntimeTests
 {
     private static readonly DateTime Now = new(2026, 10, 19, 3, 0, 0, DateTimeKind.Utc);
 
+    [Fact]
+    public void ManualResumeFreezesCompletionSettingsForTheRetriedEntry()
+    {
+        var (scheduler, config, schedule) = Fixture();
+        var failed = config.ActiveScheduleRun;
+        failed.Status = DadRuntime::dad.Models.DadScheduleRunStatus.Blocked;
+        failed.Phase = DadRuntime::dad.Models.DadScheduleRunPhase.Blocked;
+        failed.FailureKind = DadRuntime::dad.Models.DadScheduleFailureKind.PreStartRejected;
+        failed.CurrentEntryIndex = 1;
+        failed.CurrentEntryId = "next";
+        failed.CurrentGroupId = "next";
+        failed.CompletedEntryExecutions = 1;
+        failed.DutyExitRetryCount = 1;
+        config.ScheduleHistory.Add(failed.ToResult(success: false));
+        config.PlannerGroups.Add(new() { GroupId = "next", DisplayName = "Retry preset" });
+        var request = new DadRuntime::dad.Models.DadScheduleRetryRequest { FailedRunId = failed.RunId };
+
+        Assert.True(scheduler.EvaluateFailedEntryRetry(request, dadWorkActive: false).Eligible);
+        Assert.Same(failed, config.ActiveScheduleRun);
+        Assert.False(failed.HasFrozenMemberSettings);
+
+        var result = scheduler.RetryFailedEntry(request, dadWorkActive: false);
+        Assert.True(result.Retried, result.Summary);
+        Assert.True(result.ActiveRun.HasFrozenMemberSettings);
+        Assert.Contains("next", result.ActiveRun.FrozenCompletionActions.Keys);
+        Assert.Equal(1, result.ActiveRun.CompletedEntryExecutions);
+        Assert.Equal(1, result.ActiveRun.DutyExitRetryCount);
+        Assert.Equal(failed.RunId, result.ActiveRun.RetriedFromRunId);
+
+        Invoke(scheduler, "MaterializeScheduleEntryJob", schedule, config.ActiveScheduleRun, Now);
+        var job = Assert.Single(config.SchedulerQueue);
+        Assert.Equal(result.ActiveRun.RunId, job.ScheduleRunId);
+        Assert.Equal("next", job.ScheduleEntryId);
+        Assert.Single(config.ScheduleHistory);
+    }
+
     [Theory]
     [InlineData("completed")]
     [InlineData("failed")]

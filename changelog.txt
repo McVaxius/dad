@@ -1,3 +1,7 @@
+2026-12-04 - 2.1.0.20 - Schedule resume
+
+- **Fixed schedule resume.** In **Schedules**, use **Resume from failed entry** to retry the saved entry and repeat with completed entries preserved.
+
 2026-12-04 - 2.1.0.19 - Duty completion grace period
 
 - **Extended the duty completion grace period.** DAD waits up to five minutes for a matching completion event after a duty exit before marking the duty abandoned.
