@@ -44,6 +44,8 @@ public sealed class DadRequestedJobPreparationProof
     public DateTime UpdatedAtUtc { get; set; }
     public string Summary { get; set; } = string.Empty;
     public string FailureReason { get; set; } = string.Empty;
+    internal int GearsetSaveAttemptsRemaining { get; set; }
+    internal DateTime NextGearsetSaveAtUtc { get; set; }
 
     public DadRequestedJobPreparationProof Clone()
         => new()

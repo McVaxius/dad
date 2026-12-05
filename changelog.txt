@@ -1,3 +1,7 @@
+## 2026-12-05 - Job changes and gearset saving (2.1.0.24)
+
+- **Fixed requested-job readiness.** Once the assigned character switches to the requested job, DAD can queue even if saving the gearset fails.
+
 ## 2026-12-05 - Soul crystal equipment (2.1.0.23)
 
 - **Fixed automatic soul-crystal equip.** DAD waits for the selected gearset to finish changing equipment and retries a rejected crystal equip every two seconds within the preparation window.

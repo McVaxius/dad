@@ -88,12 +88,15 @@ public sealed class DadRequestedJobPreparationGateTests
             gate.Advance(key, Observation(key, 3), Start.AddSeconds(1), Act, Act, Act);
         var before = calls;
         var currentJob = crystalSubmitted ? 21u : 3u;
-        gate.Advance(key, Observation(key with { ContentId = 9999 }, currentJob), Start.AddSeconds(2), Act, Act, Act);
+        var wrongIdentity = gate.Advance(key, Observation(key with { ContentId = 9999 }, currentJob), Start.AddSeconds(2), Act, Act, Act);
+        Assert.Equal(DadRequestedJobPreparationStatus.AwaitingVerification, wrongIdentity.Status);
         var waiting = gate.Advance(key, Observation(key, currentJob, isSafeToEquip: false), Start.AddSeconds(3), Act, Act, Act);
         Assert.Equal(before, calls);
-        Assert.Equal(DadRequestedJobPreparationStatus.AwaitingVerification, waiting.Status);
+        Assert.Equal(crystalSubmitted ? DadRequestedJobPreparationStatus.Switched : DadRequestedJobPreparationStatus.AwaitingVerification, waiting.Status);
+        Assert.Equal(crystalSubmitted, DadRequestedJobPreparationProofRules.PermitsReadiness(waiting, key, currentJob));
         gate.Cancel(key, Start.AddSeconds(4), "cancelled");
-        gate.Advance(key, Observation(key, currentJob), Start.AddSeconds(5), Act, Act, Act);
+        var cancelled = gate.Advance(key, Observation(key, currentJob), Start.AddSeconds(5), Act, Act, Act);
+        Assert.Equal(DadRequestedJobPreparationStatus.Cancelled, cancelled.Status);
         Assert.Equal(before, calls);
     }
 
@@ -116,8 +119,10 @@ public sealed class DadRequestedJobPreparationGateTests
         }
         DadClassJobEquipAttemptResult Save(int _) { saves++; return DadClassJobEquipAttemptResult.Success(); }
         var failed = gate.Advance(key, Observation(key, 3), Start.AddSeconds(1), null, Crystal, Save);
-        gate.Advance(key, Observation(key, 21), Start.AddSeconds(2), null, Crystal, Save);
+        var corrected = gate.Advance(key, Observation(key, 21), Start.AddSeconds(2), null, Crystal, Save);
         Assert.Equal(DadRequestedJobPreparationStatus.SoftFailed, failed.Status);
+        Assert.Equal(DadRequestedJobPreparationStatus.Switched, corrected.Status);
+        Assert.Empty(corrected.FailureReason);
         Assert.Equal(1, crystalCalls);
         Assert.Equal(0, saves);
     }
@@ -206,8 +211,11 @@ public sealed class DadRequestedJobPreparationGateTests
         Assert.Contains("not updated", failed.FailureReason);
     }
 
-    [Fact]
-    public void RejectedGearsetSaveIsTerminalAndDoesNotReplay()
+    [Theory]
+    [InlineData(false, 0, 1)]
+    [InlineData(true, 2, 2)]
+    [InlineData(true, 0, 3)]
+    public void GearsetSavingNeverBlocksTheLiveJobAndRetriesAreBounded(bool retryable, int successOnAttempt, int expectedCalls)
     {
         var gate = new DadRequestedJobPreparationGate();
         var key = Key();
@@ -216,11 +224,34 @@ public sealed class DadRequestedJobPreparationGateTests
         gate.Advance(key, Observation(key, 3), Start.AddSeconds(1), null,
             _ => DadClassJobEquipAttemptResult.Success());
         var calls = 0;
-        DadClassJobEquipAttemptResult Save(int _) { calls++; return DadClassJobEquipAttemptResult.Rejected("gearset changed"); }
-        var failed = gate.Advance(key, Observation(key, 21), Start.AddSeconds(2), null, null, Save);
-        gate.Advance(key, Observation(key, 21), Start.AddSeconds(3), null, null, Save);
-        Assert.Equal(DadRequestedJobPreparationStatus.SoftFailed, failed.Status);
+        DadClassJobEquipAttemptResult Save(int id)
+        {
+            Assert.Equal(7, id);
+            if (++calls == successOnAttempt)
+                return DadClassJobEquipAttemptResult.Success();
+            return retryable
+                ? DadClassJobEquipAttemptResult.RetryableFailure("Gearset save pending.")
+                : DadClassJobEquipAttemptResult.Rejected("Gearset changed.");
+        }
+
+        DadRequestedJobPreparationProof Tick(int milliseconds, bool safe = true)
+            => gate.Advance(key, Observation(key, 21, isSafeToEquip: safe), Start.AddMilliseconds(milliseconds),
+                null, null, Save);
+
+        var ready = Tick(2000);
+        Assert.Equal(DadRequestedJobPreparationStatus.Switched, ready.Status);
+        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(ready, key, 21));
+        Assert.Empty(ready.FailureReason);
+        Tick(2500);
+        Tick(3000, safe: false);
         Assert.Equal(1, calls);
+        Tick(3500);
+        Tick(4500);
+        Tick(5500);
+        var final = Tick(8000);
+        Assert.Equal(expectedCalls, calls);
+        Assert.Equal(DadRequestedJobPreparationStatus.Switched, final.Status);
+        Assert.Empty(final.FailureReason);
     }
 
     private static DadClassJobGearsetCatalogSnapshot PromotionCatalog(uint baseClass, uint job)

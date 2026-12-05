@@ -57,37 +57,40 @@ public sealed class DadRequestedJobPreparationGate
         if (proof.Status == DadRequestedJobPreparationStatus.Cancelled)
             return proof.Clone();
 
+        if (observation.CurrentJobId == requiredJobId)
+        {
+            if (proof.Status is not (DadRequestedJobPreparationStatus.AlreadyMatched or DadRequestedJobPreparationStatus.Switched))
+            {
+                if (proof.Status == DadRequestedJobPreparationStatus.AwaitingVerification && proof.PromotionBaseClassJobId.HasValue)
+                    proof.GearsetSaveAttemptsRemaining = MaxAttemptCount;
+
+                proof.Status = proof.Status is DadRequestedJobPreparationStatus.AwaitingVerification or DadRequestedJobPreparationStatus.SoftFailed
+                    ? DadRequestedJobPreparationStatus.Switched
+                    : DadRequestedJobPreparationStatus.AlreadyMatched;
+                proof.UpdatedAtUtc = nowUtc;
+                proof.FailureReason = string.Empty;
+                proof.Summary = proof.Status == DadRequestedJobPreparationStatus.Switched
+                    ? $"Switched to requested class/job {requiredJobId}."
+                    : $"Already on requested class/job {requiredJobId}.";
+            }
+
+            TrySavePromotedGearset(proof, observation, nowUtc, tryUpdateGearset);
+            return proof.Clone();
+        }
+
         if (proof.Status == DadRequestedJobPreparationStatus.SoftFailed)
             return proof.Clone();
 
         if (proof.Status is DadRequestedJobPreparationStatus.AlreadyMatched or DadRequestedJobPreparationStatus.Switched)
         {
-            if (observation.CurrentJobId != requiredJobId)
-            {
-                return SoftFail(
-                    proof,
-                    nowUtc,
-                    $"The active class/job changed to {observation.CurrentJobId} after preparation completed.");
-            }
-
-            return proof.Clone();
+            return SoftFail(
+                proof,
+                nowUtc,
+                $"The active class/job changed to {observation.CurrentJobId} after preparation completed.");
         }
 
         if (proof.Status == DadRequestedJobPreparationStatus.AwaitingVerification && proof.PromotionBaseClassJobId.HasValue)
-            return AdvancePromotion(proof, observation, nowUtc, tryEquipSoulCrystal, tryUpdateGearset);
-
-        if (observation.CurrentJobId == requiredJobId)
-        {
-            proof.Status = proof.Status == DadRequestedJobPreparationStatus.AwaitingVerification
-                ? DadRequestedJobPreparationStatus.Switched
-                : DadRequestedJobPreparationStatus.AlreadyMatched;
-            proof.UpdatedAtUtc = nowUtc;
-            proof.FailureReason = string.Empty;
-            proof.Summary = proof.Status == DadRequestedJobPreparationStatus.Switched
-                ? $"Switched to requested class/job {requiredJobId}."
-                : $"Already on requested class/job {requiredJobId}.";
-            return proof.Clone();
-        }
+            return AdvancePromotion(proof, observation, nowUtc, tryEquipSoulCrystal);
 
         if (proof.Status == DadRequestedJobPreparationStatus.AwaitingVerification)
         {
@@ -183,13 +186,11 @@ public sealed class DadRequestedJobPreparationGate
         DadRequestedJobPreparationProof proof,
         DadRequestedJobPreparationObservation observation,
         DateTime nowUtc,
-        Func<int, DadClassJobEquipAttemptResult>? tryEquipSoulCrystal,
-        Func<int, DadClassJobEquipAttemptResult>? tryUpdateGearset)
+        Func<int, DadClassJobEquipAttemptResult>? tryEquipSoulCrystal)
     {
         var requiredJobId = proof.Key.RequiredJobId!.Value;
         var gearsetId = proof.SelectedGearsetId!.Value;
-        if (observation.CurrentJobId != requiredJobId && proof.FailureReason.Length > 0 &&
-            nowUtc - proof.EquipAcceptedAtUtc >= VerificationTimeout)
+        if (proof.FailureReason.Length > 0 && nowUtc - proof.EquipAcceptedAtUtc >= VerificationTimeout)
         {
             return SoftFail(proof, nowUtc, proof.FailureReason);
         }
@@ -198,19 +199,6 @@ public sealed class DadRequestedJobPreparationGate
         {
             proof.UpdatedAtUtc = nowUtc;
             proof.Summary = "Class/job promotion is waiting for safe equipment state.";
-            return proof.Clone();
-        }
-
-        // Saving is allowed only after a fresh observation proves the requested job.
-        if (observation.CurrentJobId == requiredJobId)
-        {
-            var updated = InvokePromotionAction(tryUpdateGearset, gearsetId, "Updating the promoted gearset");
-            if (!updated.Accepted)
-                return SoftFail(proof, nowUtc, updated.FailureReason);
-            proof.Status = DadRequestedJobPreparationStatus.Switched;
-            proof.UpdatedAtUtc = nowUtc;
-            proof.FailureReason = string.Empty;
-            proof.Summary = $"Equipped the soul crystal for class/job {requiredJobId} and updated gearset {gearsetId}.";
             return proof.Clone();
         }
 
@@ -244,6 +232,25 @@ public sealed class DadRequestedJobPreparationGate
         if (proof.EquipAcceptedAtUtc.HasValue && nowUtc - proof.EquipAcceptedAtUtc.Value >= VerificationTimeout)
             return SoftFail(proof, nowUtc, $"Class/job promotion did not reach {(proof.SoulCrystalEquipSubmitted ? requiredJobId : proof.PromotionBaseClassJobId)} within five seconds; the gearset was not updated.");
         return proof.Clone();
+    }
+
+    private static void TrySavePromotedGearset(
+        DadRequestedJobPreparationProof proof,
+        DadRequestedJobPreparationObservation observation,
+        DateTime nowUtc,
+        Func<int, DadClassJobEquipAttemptResult>? tryUpdateGearset)
+    {
+        // Saving is independent of readiness and only runs shortly after observing the requested job.
+        if (proof.GearsetSaveAttemptsRemaining == 0 || !observation.IsSafeToEquip ||
+            nowUtc - proof.UpdatedAtUtc >= VerificationTimeout || nowUtc < proof.NextGearsetSaveAtUtc ||
+            proof.SelectedGearsetId is not int gearsetId || tryUpdateGearset == null)
+        {
+            return;
+        }
+
+        var result = InvokePromotionAction(tryUpdateGearset, gearsetId, "Updating the promoted gearset");
+        proof.GearsetSaveAttemptsRemaining = result.CanRetry ? proof.GearsetSaveAttemptsRemaining - 1 : 0;
+        proof.NextGearsetSaveAtUtc = nowUtc + RetryInterval;
     }
 
     private static DadClassJobEquipAttemptResult InvokePromotionAction(
@@ -365,6 +372,7 @@ public sealed class DadRequestedJobPreparationGate
         DateTime nowUtc,
         string reason)
     {
+        proof.GearsetSaveAttemptsRemaining = 0;
         proof.Status = DadRequestedJobPreparationStatus.SoftFailed;
         proof.UpdatedAtUtc = nowUtc;
         proof.FailureReason = NormalizeReason(reason, "Class/job preparation soft-failed.");

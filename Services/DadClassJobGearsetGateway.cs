@@ -123,13 +123,8 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
             var equipped = inventory == null ? null : inventory->GetInventoryContainer(InventoryType.EquippedItems);
             if (equipped == null || !equipped->IsLoaded || equipped->Size <= DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex)
                 return DadClassJobEquipAttemptResult.RetryableFailure("Equipped inventory is unavailable for soul-crystal preparation.");
-            foreach (ref readonly var operation in inventory->PendingOperations)
-            {
-                if (!operation.IsEmpty &&
-                    (operation.SourceInventoryType == InventoryType.EquippedItems ||
-                     operation.DestinationInventoryType == InventoryType.EquippedItems))
-                    return DadClassJobEquipAttemptResult.RetryableFailure("Waiting for the current equipment change before equipping the soul crystal.");
-            }
+            if (HasPendingEquipmentMoves(inventory))
+                return DadClassJobEquipAttemptResult.RetryableFailure("Waiting for the current equipment change before equipping the soul crystal.");
 
             var equippedStone = equipped->GetInventorySlot(DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex);
             if (equippedStone == null)
@@ -172,27 +167,49 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
                 !TryGetPromotion(expectedJobId, out var promotion))
                 return DadClassJobEquipAttemptResult.Rejected("The requested promoted job is not safely equipped; the gearset was not updated.");
             var gearsets = RaptureGearsetModule.Instance();
-            var inventory = InventoryManager.Instance();
-            var crystal = inventory == null ? null : inventory->GetInventorySlot(InventoryType.EquippedItems,
-                DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex);
             var entry = gearsets == null || gearsetId is < 0 or >= GearsetCapacity ? null : gearsets->GetGearset(gearsetId);
             if (gearsets == null || gearsets->CurrentGearsetIndex != gearsetId || entry == null ||
                 (entry->Flags & RaptureGearsetModule.GearsetFlag.Exists) == 0 || !gearsets->IsValidGearset(gearsetId) ||
-                (entry->ClassJob != promotion.BaseClassJobId && entry->ClassJob != expectedJobId) ||
-                crystal == null || crystal->GetBaseItemId() != promotion.SoulCrystalItemId)
-                return DadClassJobEquipAttemptResult.Rejected("The selected gearset or equipped soul crystal changed; the gearset was not updated.");
+                (entry->ClassJob != promotion.BaseClassJobId && entry->ClassJob != expectedJobId))
+                return DadClassJobEquipAttemptResult.Rejected("The selected gearset changed; it was not updated.");
+
+            var inventory = InventoryManager.Instance();
+            var equipped = inventory == null ? null : inventory->GetInventoryContainer(InventoryType.EquippedItems);
+            var crystalSlot = DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex;
+            if (equipped == null || !equipped->IsLoaded || equipped->Size <= crystalSlot || HasPendingEquipmentMoves(inventory))
+                return DadClassJobEquipAttemptResult.RetryableFailure("Waiting for equipment to settle before saving the promoted gearset.");
+
+            var crystal = equipped->GetInventorySlot(crystalSlot);
+            if (crystal == null || crystal->GetBaseItemId() != promotion.SoulCrystalItemId)
+                return DadClassJobEquipAttemptResult.Rejected("The equipped soul crystal changed; the gearset was not updated.");
+
+            if (entry->ClassJob == expectedJobId && entry->Items[crystalSlot].ItemId == promotion.SoulCrystalItemId)
+                return DadClassJobEquipAttemptResult.Success();
 
             _ = gearsets->UpdateGearset(gearsetId);
             entry = gearsets->GetGearset(gearsetId);
             return entry != null && entry->ClassJob == expectedJobId &&
-                   entry->Items[DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex].ItemId == promotion.SoulCrystalItemId
+                   entry->Items[crystalSlot].ItemId == promotion.SoulCrystalItemId
                 ? DadClassJobEquipAttemptResult.Success()
-                : DadClassJobEquipAttemptResult.Rejected("The promoted job and soul crystal were not saved in the selected gearset.");
+                : DadClassJobEquipAttemptResult.RetryableFailure("The promoted job and soul crystal were not saved in the selected gearset.");
         }
         catch (Exception ex)
         {
             return DadClassJobEquipAttemptResult.Rejected($"Updating the promoted gearset threw {ex.GetType().Name}: {ex.Message}");
         }
+    }
+
+    private static bool HasPendingEquipmentMoves(InventoryManager* inventory)
+    {
+        foreach (ref readonly var operation in inventory->PendingOperations)
+        {
+            if (!operation.IsEmpty &&
+                (operation.SourceInventoryType == InventoryType.EquippedItems ||
+                 operation.DestinationInventoryType == InventoryType.EquippedItems))
+                return true;
+        }
+
+        return false;
     }
 
     private static bool TryGetPromotion(uint jobId, out DadClassJobPromotionSnapshot promotion)

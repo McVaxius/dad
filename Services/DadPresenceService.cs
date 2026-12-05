@@ -1828,6 +1828,7 @@ public sealed class DadPresenceService
         if (requestedJobPreparationGate.NeedsGearsetCatalog(expected, observation, nowUtc))
             observation = observation with { GearsetCatalog = classJobGearsetGateway.ReadCatalog() };
 
+        var previousProof = CurrentParticipant.RequestedJobPreparation;
         var proof = requestedJobPreparationGate.Advance(
             expected,
             observation,
@@ -1873,10 +1874,14 @@ public sealed class DadPresenceService
                 proof.AttemptCount,
                 DadRequestedJobPreparationGate.MaxAttemptCount,
                 proof.Summary);
+            var warningPrefix = $"{expected.SlotId} could not complete preparation for requested job {expected.RequiredJobId}: ";
             if (proof.Status == DadRequestedJobPreparationStatus.SoftFailed)
             {
-                var warning = $"{expected.SlotId} could not complete preparation for requested job {expected.RequiredJobId}: {proof.FailureReason}";
-                AddWarning(warning);
+                AddWarning(warningPrefix + proof.FailureReason);
+            }
+            else if (permitsReadiness && previousProof?.Status == DadRequestedJobPreparationStatus.SoftFailed)
+            {
+                CurrentParticipant.Warnings.Remove(warningPrefix + previousProof.FailureReason);
             }
             else if (proof.Status == DadRequestedJobPreparationStatus.Cancelled)
             {
@@ -1889,7 +1894,9 @@ public sealed class DadPresenceService
             }
         }
 
-        if (proof.Status is DadRequestedJobPreparationStatus.Pending or DadRequestedJobPreparationStatus.AwaitingVerification)
+        if (proof.Status is DadRequestedJobPreparationStatus.Pending or DadRequestedJobPreparationStatus.AwaitingVerification ||
+            (proof.Status is DadRequestedJobPreparationStatus.AlreadyMatched or DadRequestedJobPreparationStatus.Switched &&
+             previousProof != null && CurrentParticipant.StatusText == previousProof.Summary))
             CurrentParticipant.StatusText = proof.Summary;
     }
 
