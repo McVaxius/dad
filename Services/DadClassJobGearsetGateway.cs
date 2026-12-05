@@ -121,7 +121,7 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
             var inventory = InventoryManager.Instance();
             var equipped = inventory == null ? null : inventory->GetInventoryContainer(InventoryType.EquippedItems);
             if (equipped == null || !equipped->IsLoaded || equipped->Size <= DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex)
-                return DadClassJobEquipAttemptResult.Rejected("Equipped inventory is unavailable for soul-crystal preparation.");
+                return DadClassJobEquipAttemptResult.WaitForPreflight("Equipped inventory is unavailable for soul-crystal preparation.");
             foreach (var inventoryType in new[] { InventoryType.ArmorySoulCrystal, InventoryType.Inventory1,
                          InventoryType.Inventory2, InventoryType.Inventory3, InventoryType.Inventory4 })
             {

@@ -81,7 +81,8 @@ public static class DadRequestedJobPreparationProofRules
 
     public static bool PermitsReadiness(
         DadRequestedJobPreparationProof? proof,
-        DadRequestedJobPreparationKey expected)
+        DadRequestedJobPreparationKey expected,
+        uint currentJobId)
     {
         if (!Matches(proof, expected))
             return false;
@@ -91,25 +92,7 @@ public static class DadRequestedJobPreparationProofRules
             DadRequestedJobPreparationStatus.NotRequested => !expected.RequiredJobId.HasValue,
             DadRequestedJobPreparationStatus.AlreadyMatched or
             DadRequestedJobPreparationStatus.Switched or
-            DadRequestedJobPreparationStatus.SoftFailed => expected.RequiredJobId.HasValue,
-            _ => false,
-        };
-    }
-
-    public static bool PermitsReadiness(
-        DadRequestedJobPreparationProof? proof,
-        DadRequestedJobPreparationKey expected,
-        uint currentJobId)
-    {
-        if (!PermitsReadiness(proof, expected))
-            return false;
-
-        return proof!.Status switch
-        {
-            DadRequestedJobPreparationStatus.AlreadyMatched or
-            DadRequestedJobPreparationStatus.Switched => currentJobId == expected.RequiredJobId,
-            DadRequestedJobPreparationStatus.SoftFailed => true,
-            DadRequestedJobPreparationStatus.NotRequested => !expected.RequiredJobId.HasValue,
+            DadRequestedJobPreparationStatus.SoftFailed => currentJobId == expected.RequiredJobId,
             _ => false,
         };
     }
@@ -186,7 +169,12 @@ public sealed class DadClassJobGearsetCatalogSnapshot
 
 public readonly record struct DadClassJobEquipAttemptResult(bool Accepted, string FailureReason)
 {
+    public bool RetryablePreflight { get; init; }
+
     public static DadClassJobEquipAttemptResult Success() => new(true, string.Empty);
+
+    public static DadClassJobEquipAttemptResult WaitForPreflight(string failureReason)
+        => Rejected(failureReason) with { RetryablePreflight = true };
 
     public static DadClassJobEquipAttemptResult Rejected(string failureReason)
         => new(

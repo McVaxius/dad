@@ -417,13 +417,25 @@ public sealed class DadWorkerCommandValidationRulesTests
     {
         var command = BuildCommandWithRequestedJob();
         var runtime = RuntimeForX();
-        var currentJobId = status == DadRequestedJobPreparationStatus.SoftFailed ? 19u : 21u;
-        AddRequestedJobProof(command.Participants[1], status, currentJobId);
-        AddRequestedJobProof(runtime, status, currentJobId);
+        AddRequestedJobProof(command.Participants[1], status, 21);
+        AddRequestedJobProof(runtime, status, 21);
 
         Assert.True(
             DadWorkerCommandValidationRules.TryValidate(command, runtime, out _, out var blocker),
             blocker);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FailedRequestedJobPreparationCannotAuthorizeWrongJob(bool liveRuntime)
+    {
+        var command = BuildCommandWithRequestedJob();
+        var runtime = RuntimeForX();
+        AddRequestedJobProof(command.Participants[1], DadRequestedJobPreparationStatus.SoftFailed, liveRuntime ? 21u : 3u);
+        AddRequestedJobProof(runtime, DadRequestedJobPreparationStatus.SoftFailed, liveRuntime ? 3u : 21u);
+
+        AssertRejected(command, runtime, "terminal requested-job preparation proof");
     }
 
     [Theory]

@@ -66,7 +66,7 @@ public sealed class DadRequestedJobPreparationGate
                 return SoftFail(
                     proof,
                     nowUtc,
-                    $"The active class/job changed after preparation completed; continuing on current job {observation.CurrentJobId}.");
+                    $"The active class/job changed to {observation.CurrentJobId} after preparation completed.");
             }
 
             return proof.Clone();
@@ -187,6 +187,12 @@ public sealed class DadRequestedJobPreparationGate
     {
         var requiredJobId = proof.Key.RequiredJobId!.Value;
         var gearsetId = proof.SelectedGearsetId!.Value;
+        if (observation.CurrentJobId != requiredJobId && proof.FailureReason.Length > 0 &&
+            nowUtc - proof.EquipAcceptedAtUtc >= VerificationTimeout)
+        {
+            return SoftFail(proof, nowUtc, proof.FailureReason);
+        }
+
         if (!observation.IsSafeToEquip)
         {
             proof.UpdatedAtUtc = nowUtc;
@@ -209,13 +215,27 @@ public sealed class DadRequestedJobPreparationGate
 
         if (!proof.SoulCrystalEquipSubmitted && observation.CurrentJobId == proof.PromotionBaseClassJobId)
         {
+            if (proof.FailureReason.Length > 0 && nowUtc - proof.LastAttemptAtUtc < RetryInterval)
+                return proof.Clone();
+
             // One submission only: an exception or uncertain result must not replay the inventory move.
             proof.SoulCrystalEquipSubmitted = true;
             var equipped = InvokePromotionAction(tryEquipSoulCrystal, gearsetId, "Equipping the requested soul crystal");
+            if (equipped.RetryablePreflight)
+            {
+                proof.SoulCrystalEquipSubmitted = false;
+                proof.LastAttemptAtUtc = nowUtc;
+                proof.UpdatedAtUtc = nowUtc;
+                proof.FailureReason = equipped.FailureReason;
+                proof.Summary = equipped.FailureReason;
+                return proof.Clone();
+            }
+
             if (!equipped.Accepted)
                 return SoftFail(proof, nowUtc, equipped.FailureReason);
             proof.EquipAcceptedAtUtc = nowUtc;
             proof.UpdatedAtUtc = nowUtc;
+            proof.FailureReason = string.Empty;
             proof.Summary = $"Soul crystal equip was accepted; waiting to observe class/job {requiredJobId}.";
             return proof.Clone();
         }

@@ -123,6 +123,71 @@ public sealed class DadRequestedJobPreparationGateTests
     }
 
     [Fact]
+    public void UnavailableEquippedInventoryRetriesWithinPreparationWindow()
+    {
+        var gate = new DadRequestedJobPreparationGate();
+        var key = Key();
+        const string unavailable = "Equipped inventory is unavailable.";
+        var calls = 0;
+        gate.Advance(key, Observation(key, 3, catalog: PromotionCatalog(3, 21)), Start,
+            _ => DadClassJobEquipAttemptResult.Success());
+
+        DadClassJobEquipAttemptResult PreflightOrEquip(int _)
+            => ++calls == 1
+                ? DadClassJobEquipAttemptResult.WaitForPreflight(unavailable)
+                : DadClassJobEquipAttemptResult.Success();
+
+        DadRequestedJobPreparationProof Tick(uint job, int milliseconds)
+            => gate.Advance(key, Observation(key, job), Start.AddMilliseconds(milliseconds),
+                null, PreflightOrEquip, _ => DadClassJobEquipAttemptResult.Success());
+
+        var waiting = Tick(3, 100);
+        Assert.Equal(DadRequestedJobPreparationStatus.AwaitingVerification, waiting.Status);
+        Assert.Equal(unavailable, waiting.FailureReason);
+        Assert.False(waiting.SoulCrystalEquipSubmitted);
+        Assert.False(DadRequestedJobPreparationProofRules.PermitsReadiness(waiting, key, 3));
+        Tick(3, 1099);
+        Assert.Equal(1, calls);
+
+        Assert.True(Tick(3, 1100).SoulCrystalEquipSubmitted);
+        Tick(3, 2100);
+        var completed = Tick(21, 2200);
+        Assert.Equal(2, calls);
+        Assert.Equal(1, completed.AttemptCount);
+        Assert.Equal(DadRequestedJobPreparationStatus.Switched, completed.Status);
+        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(completed, key, 21));
+    }
+
+    [Fact]
+    public void EquippedInventoryStillUnavailableAtDeadlineBlocksWrongJob()
+    {
+        var gate = new DadRequestedJobPreparationGate();
+        var key = Key();
+        const string unavailable = "Equipped inventory is unavailable.";
+        var calls = 0;
+        gate.Advance(key, Observation(key, 3, catalog: PromotionCatalog(3, 21)), Start,
+            _ => DadClassJobEquipAttemptResult.Success());
+
+        DadClassJobEquipAttemptResult Preflight(int _)
+        {
+            calls++;
+            return DadClassJobEquipAttemptResult.WaitForPreflight(unavailable);
+        }
+
+        gate.Advance(key, Observation(key, 3), Start.AddSeconds(1), null, Preflight);
+        gate.Advance(key, Observation(key, 3), Start.AddSeconds(2), null, Preflight);
+        var failed = gate.Advance(key, Observation(key, 3), Start.AddSeconds(5), null, Preflight);
+        var corrected = gate.Advance(key, Observation(key, 21), Start.AddSeconds(6), null, Preflight);
+
+        Assert.Equal(2, calls);
+        Assert.Equal(DadRequestedJobPreparationStatus.SoftFailed, failed.Status);
+        Assert.Equal(unavailable, failed.FailureReason);
+        Assert.False(failed.SoulCrystalEquipSubmitted);
+        Assert.False(DadRequestedJobPreparationProofRules.PermitsReadiness(failed, key, 3));
+        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(corrected, key, 21));
+    }
+
+    [Fact]
     public void UnverifiedJobDoesNotUpdateOrRetryPromotion()
     {
         var gate = new DadRequestedJobPreparationGate();
@@ -194,7 +259,7 @@ public sealed class DadRequestedJobPreparationGateTests
 
         Assert.Equal(DadRequestedJobPreparationStatus.NotRequested, proof.Status);
         Assert.Equal(0, calls);
-        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(proof, key));
+        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(proof, key, 19));
     }
 
     [Fact]
@@ -223,7 +288,7 @@ public sealed class DadRequestedJobPreparationGateTests
         Assert.Equal(DadRequestedJobPreparationStatus.AlreadyMatched, first.Status);
         Assert.Equal(DadRequestedJobPreparationStatus.AlreadyMatched, repeated.Status);
         Assert.Equal(0, calls);
-        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(repeated, key));
+        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(repeated, key, 21));
     }
 
     [Fact]
@@ -248,7 +313,7 @@ public sealed class DadRequestedJobPreparationGateTests
         Assert.Equal(DadRequestedJobPreparationStatus.Switched, switched.Status);
         Assert.Equal([4], calls);
         Assert.Equal(1, switched.AttemptCount);
-        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(switched, key));
+        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(switched, key, 21));
     }
 
     [Fact]
@@ -268,7 +333,7 @@ public sealed class DadRequestedJobPreparationGateTests
         Assert.Equal(DadRequestedJobPreparationStatus.SoftFailed, proof.Status);
         Assert.Equal(0, proof.AttemptCount);
         Assert.Contains("No valid saved gearset", proof.FailureReason);
-        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(proof, key));
+        Assert.False(DadRequestedJobPreparationProofRules.PermitsReadiness(proof, key, 19));
     }
 
     [Fact]
@@ -283,7 +348,8 @@ public sealed class DadRequestedJobPreparationGateTests
         Assert.False(Permits(DadRequestedJobPreparationStatus.NotRequested, currentJobId: 21));
         Assert.True(Permits(DadRequestedJobPreparationStatus.AlreadyMatched, currentJobId: 21));
         Assert.True(Permits(DadRequestedJobPreparationStatus.Switched, currentJobId: 21));
-        Assert.True(Permits(DadRequestedJobPreparationStatus.SoftFailed, currentJobId: 19));
+        Assert.True(Permits(DadRequestedJobPreparationStatus.SoftFailed, currentJobId: 21));
+        Assert.False(Permits(DadRequestedJobPreparationStatus.SoftFailed, currentJobId: 19));
         Assert.False(Permits(DadRequestedJobPreparationStatus.Switched, currentJobId: 19));
 
         bool Permits(DadRequestedJobPreparationStatus status, uint currentJobId)
@@ -496,7 +562,7 @@ public sealed class DadRequestedJobPreparationGateTests
         Assert.Equal(DadRequestedJobPreparationStatus.Pending, proof.Status);
         Assert.Equal(0, proof.AttemptCount);
         Assert.Equal(0, calls);
-        Assert.False(DadRequestedJobPreparationProofRules.PermitsReadiness(proof, expected));
+        Assert.False(DadRequestedJobPreparationProofRules.PermitsReadiness(proof, expected, 19));
     }
 
     [Fact]
@@ -542,8 +608,7 @@ public sealed class DadRequestedJobPreparationGateTests
         var drifted = gate.Advance(key, Observation(key, currentJobId: 19), Start.AddSeconds(1), null);
 
         Assert.Equal(DadRequestedJobPreparationStatus.SoftFailed, drifted.Status);
-        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(drifted, key));
-        Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(drifted, key, currentJobId: 19));
+        Assert.False(DadRequestedJobPreparationProofRules.PermitsReadiness(drifted, key, currentJobId: 19));
     }
 
     [Fact]

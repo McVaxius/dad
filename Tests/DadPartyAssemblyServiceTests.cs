@@ -235,7 +235,7 @@ public sealed class DadPartyAssemblyServiceTests
     }
 
     [Fact]
-    public void TerminalBestEffortJobReportsProduceAllMissingFourPlayerInstructions()
+    public void MatchingJobReportsProduceAllMissingFourPlayerInstructions()
     {
         var service = new DadPartyAssemblyService();
         var plan = Plan(DadQueueAuthority.Leader, partySize: 4);
@@ -257,9 +257,7 @@ public sealed class DadPartyAssemblyServiceTests
                 slot: $"Slot{index}");
             participant.ManagedAccountKey = new DadAccountKey($"account-{index}");
             participant.Character.AccountId = participant.ManagedAccountKey.Value;
-            participant.Character.CurrentJobId = statuses[index - 1] == DadRequestedJobPreparationStatus.SoftFailed
-                ? 19u
-                : jobs[index - 1];
+            participant.Character.CurrentJobId = jobs[index - 1];
             participant.RequestedJobPreparation = new DadRequestedJobPreparationProof
             {
                 Key = new DadRequestedJobPreparationKey(

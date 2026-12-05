@@ -4553,10 +4553,11 @@ public sealed partial class DadCoordinatorService
             slot.ContentId,
             slot.RequiredJobId);
         var proof = participant.RequestedJobPreparation;
+        var currentJobId = participant.Character.CurrentJobId.GetValueOrDefault();
         if (DadRequestedJobPreparationProofRules.PermitsReadiness(
                 proof,
                 expected,
-                participant.Character.CurrentJobId.GetValueOrDefault()))
+                currentJobId))
         {
             return string.Empty;
         }
@@ -4567,8 +4568,8 @@ public sealed partial class DadCoordinatorService
                    $"from frozen worker '{slot.WorkerSessionId}'.";
         }
 
-        return $"{slot.SlotId} requested-job preparation is {proof!.Status}: " +
-               (string.IsNullOrWhiteSpace(proof.Summary) ? "waiting for a terminal preparation result." : proof.Summary);
+        var summary = proof!.Summary;
+        return $"{slot.SlotId} is waiting for job {slot.RequiredJobId} (current job {currentJobId}). " + summary;
     }
 
     private void SeedLocalParticipantIfNeeded(DadRunPlan plan)

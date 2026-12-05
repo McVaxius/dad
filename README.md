@@ -141,9 +141,9 @@ integrations, and everyday commands.
 Requested jobs use an existing matching job gearset first. If none exists, DAD can equip a valid base-class
 gearset, equip the requested job's owned soul crystal from the Armoury Chest or inventory, then update that
 gearset after observing the requested job. This covers every class-to-job promotion, including Arcanist to
-Summoner or Scholar. The character must meet the game's job unlock and level requirements. Unsafe state waits;
-missing stones or failed preparation retain the existing warning and best-effort behavior without saving an
-unverified promotion.
+Summoner or Scholar. The character must meet the game's job unlock and level requirements. If equipped inventory is
+temporarily unavailable, DAD rechecks it within the five-second preparation window. A slot with a requested job waits
+until the worker reports that job. If preparation fails, the readiness blocker shows the reason.
 
 Schedules offer **Stay on visited world/DC between presets**, off by default. When enabled, successive
 presets using the exact same character keep the existing Wake/relog takeover and AutoRetainer pause

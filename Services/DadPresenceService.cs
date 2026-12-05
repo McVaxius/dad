@@ -1875,7 +1875,7 @@ public sealed class DadPresenceService
                 proof.Summary);
             if (proof.Status == DadRequestedJobPreparationStatus.SoftFailed)
             {
-                var warning = $"{expected.SlotId} could not switch to requested job {expected.RequiredJobId}; continuing on current job {CurrentParticipant.Character.CurrentJobId.GetValueOrDefault()}: {proof.FailureReason}";
+                var warning = $"{expected.SlotId} could not complete preparation for requested job {expected.RequiredJobId}: {proof.FailureReason}";
                 AddWarning(warning);
             }
             else if (proof.Status == DadRequestedJobPreparationStatus.Cancelled)
