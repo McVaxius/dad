@@ -169,12 +169,12 @@ public sealed class DadClassJobGearsetCatalogSnapshot
 
 public readonly record struct DadClassJobEquipAttemptResult(bool Accepted, string FailureReason)
 {
-    public bool RetryablePreflight { get; init; }
+    public bool CanRetry { get; init; }
 
     public static DadClassJobEquipAttemptResult Success() => new(true, string.Empty);
 
-    public static DadClassJobEquipAttemptResult WaitForPreflight(string failureReason)
-        => Rejected(failureReason) with { RetryablePreflight = true };
+    public static DadClassJobEquipAttemptResult RetryableFailure(string failureReason)
+        => Rejected(failureReason) with { CanRetry = true };
 
     public static DadClassJobEquipAttemptResult Rejected(string failureReason)
         => new(

@@ -1,3 +1,7 @@
+## 2026-12-05 - Soul crystal equipment (2.1.0.23)
+
+- **Fixed automatic soul-crystal equip.** DAD waits for the selected gearset to finish changing equipment and retries a rejected crystal equip every two seconds within the preparation window.
+
 ## 2026-12-05 - Requested job readiness (2.1.0.22)
 
 - **Fixed requested-job readiness.** Group presets, including scheduled runs, wait for each worker to report its assigned job. DAD retries the equipment check if inventory is temporarily unavailable before equipping a soul crystal.

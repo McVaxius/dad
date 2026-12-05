@@ -7,6 +7,7 @@ public sealed class DadRequestedJobPreparationGate
     public const int MaxAttemptCount = 3;
     public static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan VerificationTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan SoulCrystalRetryInterval = TimeSpan.FromSeconds(2);
 
     private readonly Dictionary<DadRequestedJobPreparationKey, DadRequestedJobPreparationProof> proofs =
         new(DadRequestedJobPreparationKeyComparer.Instance);
@@ -215,13 +216,13 @@ public sealed class DadRequestedJobPreparationGate
 
         if (!proof.SoulCrystalEquipSubmitted && observation.CurrentJobId == proof.PromotionBaseClassJobId)
         {
-            if (proof.FailureReason.Length > 0 && nowUtc - proof.LastAttemptAtUtc < RetryInterval)
+            if (proof.FailureReason.Length > 0 && nowUtc - proof.LastAttemptAtUtc < SoulCrystalRetryInterval)
                 return proof.Clone();
 
-            // One submission only: an exception or uncertain result must not replay the inventory move.
+            // Only an explicit rejection or a blocked preflight can reopen the equip attempt.
             proof.SoulCrystalEquipSubmitted = true;
             var equipped = InvokePromotionAction(tryEquipSoulCrystal, gearsetId, "Equipping the requested soul crystal");
-            if (equipped.RetryablePreflight)
+            if (equipped.CanRetry)
             {
                 proof.SoulCrystalEquipSubmitted = false;
                 proof.LastAttemptAtUtc = nowUtc;

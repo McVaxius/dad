@@ -122,66 +122,69 @@ public sealed class DadRequestedJobPreparationGateTests
         Assert.Equal(0, saves);
     }
 
-    [Fact]
-    public void UnavailableEquippedInventoryRetriesWithinPreparationWindow()
+    [Theory]
+    [InlineData("Equipped inventory is unavailable.")]
+    [InlineData("The game rejected equip of soul crystal 4544 from ArmorySoulCrystal with result 6.")]
+    public void RetryableSoulCrystalFailureRetriesWithinPreparationWindow(string failure)
     {
         var gate = new DadRequestedJobPreparationGate();
         var key = Key();
-        const string unavailable = "Equipped inventory is unavailable.";
         var calls = 0;
         gate.Advance(key, Observation(key, 3, catalog: PromotionCatalog(3, 21)), Start,
             _ => DadClassJobEquipAttemptResult.Success());
 
-        DadClassJobEquipAttemptResult PreflightOrEquip(int _)
+        DadClassJobEquipAttemptResult EquipCrystal(int _)
             => ++calls == 1
-                ? DadClassJobEquipAttemptResult.WaitForPreflight(unavailable)
+                ? DadClassJobEquipAttemptResult.RetryableFailure(failure)
                 : DadClassJobEquipAttemptResult.Success();
 
         DadRequestedJobPreparationProof Tick(uint job, int milliseconds)
             => gate.Advance(key, Observation(key, job), Start.AddMilliseconds(milliseconds),
-                null, PreflightOrEquip, _ => DadClassJobEquipAttemptResult.Success());
+                null, EquipCrystal, _ => DadClassJobEquipAttemptResult.Success());
 
         var waiting = Tick(3, 100);
         Assert.Equal(DadRequestedJobPreparationStatus.AwaitingVerification, waiting.Status);
-        Assert.Equal(unavailable, waiting.FailureReason);
+        Assert.Equal(failure, waiting.FailureReason);
         Assert.False(waiting.SoulCrystalEquipSubmitted);
         Assert.False(DadRequestedJobPreparationProofRules.PermitsReadiness(waiting, key, 3));
-        Tick(3, 1099);
+        Tick(3, 2099);
         Assert.Equal(1, calls);
 
-        Assert.True(Tick(3, 1100).SoulCrystalEquipSubmitted);
-        Tick(3, 2100);
-        var completed = Tick(21, 2200);
+        Assert.True(Tick(3, 2100).SoulCrystalEquipSubmitted);
+        Tick(3, 4100);
+        var completed = Tick(21, 4200);
         Assert.Equal(2, calls);
         Assert.Equal(1, completed.AttemptCount);
         Assert.Equal(DadRequestedJobPreparationStatus.Switched, completed.Status);
         Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(completed, key, 21));
     }
 
-    [Fact]
-    public void EquippedInventoryStillUnavailableAtDeadlineBlocksWrongJob()
+    [Theory]
+    [InlineData("Equipped inventory is unavailable.")]
+    [InlineData("The game rejected equip of soul crystal 4544 from ArmorySoulCrystal with result 6.")]
+    public void SoulCrystalStillUnavailableAtDeadlineBlocksWrongJob(string failure)
     {
         var gate = new DadRequestedJobPreparationGate();
         var key = Key();
-        const string unavailable = "Equipped inventory is unavailable.";
         var calls = 0;
         gate.Advance(key, Observation(key, 3, catalog: PromotionCatalog(3, 21)), Start,
             _ => DadClassJobEquipAttemptResult.Success());
 
-        DadClassJobEquipAttemptResult Preflight(int _)
+        DadClassJobEquipAttemptResult RejectEquip(int _)
         {
             calls++;
-            return DadClassJobEquipAttemptResult.WaitForPreflight(unavailable);
+            return DadClassJobEquipAttemptResult.RetryableFailure(failure);
         }
 
-        gate.Advance(key, Observation(key, 3), Start.AddSeconds(1), null, Preflight);
-        gate.Advance(key, Observation(key, 3), Start.AddSeconds(2), null, Preflight);
-        var failed = gate.Advance(key, Observation(key, 3), Start.AddSeconds(5), null, Preflight);
-        var corrected = gate.Advance(key, Observation(key, 21), Start.AddSeconds(6), null, Preflight);
+        gate.Advance(key, Observation(key, 3), Start, null, RejectEquip);
+        gate.Advance(key, Observation(key, 3), Start.AddSeconds(2), null, RejectEquip);
+        gate.Advance(key, Observation(key, 3), Start.AddSeconds(4), null, RejectEquip);
+        var failed = gate.Advance(key, Observation(key, 3), Start.AddSeconds(5), null, RejectEquip);
+        var corrected = gate.Advance(key, Observation(key, 21), Start.AddSeconds(6), null, RejectEquip);
 
-        Assert.Equal(2, calls);
+        Assert.Equal(3, calls);
         Assert.Equal(DadRequestedJobPreparationStatus.SoftFailed, failed.Status);
-        Assert.Equal(unavailable, failed.FailureReason);
+        Assert.Equal(failure, failed.FailureReason);
         Assert.False(failed.SoulCrystalEquipSubmitted);
         Assert.False(DadRequestedJobPreparationProofRules.PermitsReadiness(failed, key, 3));
         Assert.True(DadRequestedJobPreparationProofRules.PermitsReadiness(corrected, key, 21));

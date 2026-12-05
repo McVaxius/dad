@@ -114,14 +114,32 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
             if (!TryGetPromotion(expectedJobId, out var promotion))
                 return DadClassJobEquipAttemptResult.Rejected("The requested job has no base-class soul-crystal promotion.");
             var gearsets = RaptureGearsetModule.Instance();
-            if (!IsSafePlayer() || Plugin.ObjectTable.LocalPlayer!.ClassJob.RowId != promotion.BaseClassJobId ||
+            if (!IsSafePlayer() || Plugin.ObjectTable.LocalPlayer!.CurrentHp == 0 ||
+                Plugin.ObjectTable.LocalPlayer.ClassJob.RowId != promotion.BaseClassJobId ||
                 gearsets == null || gearsets->CurrentGearsetIndex != gearsetId)
-                return DadClassJobEquipAttemptResult.Rejected("The exact base class and selected gearset must remain equipped before promotion.");
+                return DadClassJobEquipAttemptResult.RetryableFailure("Waiting for the selected base-class gearset before equipping its soul crystal.");
 
             var inventory = InventoryManager.Instance();
             var equipped = inventory == null ? null : inventory->GetInventoryContainer(InventoryType.EquippedItems);
             if (equipped == null || !equipped->IsLoaded || equipped->Size <= DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex)
-                return DadClassJobEquipAttemptResult.WaitForPreflight("Equipped inventory is unavailable for soul-crystal preparation.");
+                return DadClassJobEquipAttemptResult.RetryableFailure("Equipped inventory is unavailable for soul-crystal preparation.");
+            foreach (ref readonly var operation in inventory->PendingOperations)
+            {
+                if (!operation.IsEmpty &&
+                    (operation.SourceInventoryType == InventoryType.EquippedItems ||
+                     operation.DestinationInventoryType == InventoryType.EquippedItems))
+                    return DadClassJobEquipAttemptResult.RetryableFailure("Waiting for the current equipment change before equipping the soul crystal.");
+            }
+
+            var equippedStone = equipped->GetInventorySlot(DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex);
+            if (equippedStone == null)
+                return DadClassJobEquipAttemptResult.RetryableFailure("The equipped soul-crystal slot is unavailable.");
+            var equippedStoneId = equippedStone->GetBaseItemId();
+            if (equippedStoneId == promotion.SoulCrystalItemId)
+                return DadClassJobEquipAttemptResult.Success();
+            if (equippedStoneId != 0)
+                return DadClassJobEquipAttemptResult.RetryableFailure("Waiting for the selected base-class gearset to clear the equipped soul-crystal slot.");
+
             foreach (var inventoryType in new[] { InventoryType.ArmorySoulCrystal, InventoryType.Inventory1,
                          InventoryType.Inventory2, InventoryType.Inventory3, InventoryType.Inventory4 })
             {
@@ -130,11 +148,11 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
                 for (ushort slot = 0; slot < container->Size; slot++)
                 {
                     var item = container->GetInventorySlot(slot);
-                    if (item == null || item->ItemId != promotion.SoulCrystalItemId) continue;
+                    if (item == null || item->GetBaseItemId() != promotion.SoulCrystalItemId) continue;
                     var result = inventory->MoveItemSlot(inventoryType, slot, InventoryType.EquippedItems,
-                        DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex, true);
+                        DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex);
                     return result == 0 ? DadClassJobEquipAttemptResult.Success() :
-                        DadClassJobEquipAttemptResult.Rejected($"The game rejected soul-crystal equip with result {result}.");
+                        DadClassJobEquipAttemptResult.RetryableFailure($"The game rejected equip of soul crystal {promotion.SoulCrystalItemId} from {inventoryType} with result {result}.");
                 }
             }
             return DadClassJobEquipAttemptResult.Rejected("The requested job's soul crystal is absent from the Armoury Chest and inventory.");
@@ -161,7 +179,7 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
             if (gearsets == null || gearsets->CurrentGearsetIndex != gearsetId || entry == null ||
                 (entry->Flags & RaptureGearsetModule.GearsetFlag.Exists) == 0 || !gearsets->IsValidGearset(gearsetId) ||
                 (entry->ClassJob != promotion.BaseClassJobId && entry->ClassJob != expectedJobId) ||
-                crystal == null || crystal->ItemId != promotion.SoulCrystalItemId)
+                crystal == null || crystal->GetBaseItemId() != promotion.SoulCrystalItemId)
                 return DadClassJobEquipAttemptResult.Rejected("The selected gearset or equipped soul crystal changed; the gearset was not updated.");
 
             _ = gearsets->UpdateGearset(gearsetId);
