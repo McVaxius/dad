@@ -5,6 +5,18 @@ namespace dad.Tests;
 public sealed class DadReliabilityIntegrationSourceContractTests
 {
     [Fact]
+    public void RequestedJobReadinessAndEquipmentUseLocalPlayerState()
+    {
+        var presence = ReadRepositorySource("Services", "DadPresenceService.cs");
+        Assert.Contains("var currentJob = Plugin.PlayerState.ClassJob;", presence);
+        Assert.Contains("var currentJobId = currentJob.IsValid ? (uint?)currentJob.RowId : null;", presence);
+        Assert.Contains("CurrentJobId = currentJobId,", presence);
+        var gateway = ReadRepositorySource("Services", "DadClassJobGearsetGateway.cs");
+        Assert.Contains("Plugin.PlayerState.ClassJob.RowId != promotion.BaseClassJobId", gateway);
+        Assert.Contains("Plugin.PlayerState.ClassJob.RowId != expectedJobId", gateway);
+    }
+
+    [Fact]
     public void FinalAnyJobReadinessWaitIsClassifiedBeforeAdmissionAndHandledBeforeTerminalHistory()
     {
         var coordinator = ReadRepositorySource("Services", "DadCoordinatorService.cs");

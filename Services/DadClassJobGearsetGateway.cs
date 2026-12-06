@@ -115,7 +115,7 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
                 return DadClassJobEquipAttemptResult.Rejected("The requested job has no base-class soul-crystal promotion.");
             var gearsets = RaptureGearsetModule.Instance();
             if (!IsSafePlayer() || Plugin.ObjectTable.LocalPlayer!.CurrentHp == 0 ||
-                Plugin.ObjectTable.LocalPlayer.ClassJob.RowId != promotion.BaseClassJobId ||
+                Plugin.PlayerState.ClassJob.RowId != promotion.BaseClassJobId ||
                 gearsets == null || gearsets->CurrentGearsetIndex != gearsetId)
                 return DadClassJobEquipAttemptResult.RetryableFailure("Waiting for the selected base-class gearset before equipping its soul crystal.");
 
@@ -163,7 +163,7 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
         RequireFrameworkThread();
         try
         {
-            if (!IsSafePlayer() || Plugin.ObjectTable.LocalPlayer!.ClassJob.RowId != expectedJobId ||
+            if (!IsSafePlayer() || Plugin.PlayerState.ClassJob.RowId != expectedJobId ||
                 !TryGetPromotion(expectedJobId, out var promotion))
                 return DadClassJobEquipAttemptResult.Rejected("The requested promoted job is not safely equipped; the gearset was not updated.");
             var gearsets = RaptureGearsetModule.Instance();

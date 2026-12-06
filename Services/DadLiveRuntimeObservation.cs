@@ -8,4 +8,7 @@ internal sealed record DadLiveRuntimeObservation(
     bool UnsafeConditionActive,
     DadWorldLocationObservation? CurrentLocation,
     string UnsafeConditionLabel = "in an unsafe world state",
-    bool? UnsafeConditionOutsideQueue = null);
+    bool? UnsafeConditionOutsideQueue = null)
+{
+    public uint? ObjectTableJobId { get; init; }
+}

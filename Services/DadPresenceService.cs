@@ -210,7 +210,7 @@ public sealed class DadPresenceService
         };
 
         AdvanceCoordinatorTravel(localCharacter, vermaxionStatus, autoRetainerStatus, nowUtc);
-        AdvanceRequestedJobPreparation(localCharacter);
+        AdvanceRequestedJobPreparation(localCharacter, observation.ObjectTableJobId);
     }
 
     public void MarkLeader(string runId, DadAuthorityMode authorityMode, string summary)
@@ -1288,7 +1288,9 @@ public sealed class DadPresenceService
             var worldName = player.HomeWorld.Value.Name.ToString().Trim();
             var characterKey = BuildCharacterKey(characterName, worldName);
             var contentId = Plugin.PlayerState.ContentId;
-            var currentJobId = player.ClassJob.IsValid ? (uint?)player.ClassJob.RowId : null;
+            var currentJob = Plugin.PlayerState.ClassJob;
+            var currentJobId = currentJob.IsValid ? (uint?)currentJob.RowId : null;
+            var currentLevel = Plugin.PlayerState.EffectiveLevel;
             var readiness = contentId == 0 || string.IsNullOrWhiteSpace(characterName) || string.IsNullOrWhiteSpace(worldName)
                 ? DadReadinessState.Blocked
                 : DadReadinessState.Ready;
@@ -1305,10 +1307,8 @@ public sealed class DadPresenceService
                 Freshness = DadSnapshotFreshness.Live,
                 LastSeenUtc = now,
                 CurrentJobId = currentJobId,
-                CurrentJobAbbrev = player.ClassJob.IsValid
-                    ? player.ClassJob.Value.Abbreviation.ToString()
-                    : string.Empty,
-                CurrentLevel = player.Level,
+                CurrentJobAbbrev = currentJob.IsValid ? currentJob.Value.Abbreviation.ToString() : string.Empty,
+                CurrentLevel = currentLevel > 0 ? currentLevel : null,
                 TerritoryId = Plugin.ClientState.TerritoryType,
                 Readiness = readiness,
             };
@@ -1317,14 +1317,17 @@ public sealed class DadPresenceService
                 liveCharacter.DataCenterId = homeLocation.DataCenterId;
                 liveCharacter.DataCenterName = homeLocation.DataCenterName;
             }
-            if (currentJobId.HasValue)
-                liveCharacter.JobLevels[currentJobId.Value] = player.Level;
+            if (currentJobId.HasValue && currentLevel > 0)
+                liveCharacter.JobLevels[currentJobId.Value] = currentLevel;
             if (readiness != DadReadinessState.Ready)
                 liveCharacter.Blockers.Add("Exact live character identity is incomplete.");
 
             var unsafeConditionActive = TryGetUnsafeWorldCondition(out var unsafeConditionLabel);
             return new(isLoggedIn, liveCharacter, unsafeConditionActive, DadWorldLocationRuntime.CaptureCurrent(now), unsafeConditionLabel,
-                TryGetUnsafeWorldCondition(out _, allowQueueConfirmation: true));
+                TryGetUnsafeWorldCondition(out _, allowQueueConfirmation: true))
+            {
+                ObjectTableJobId = player.ClassJob.RowId,
+            };
     }
 
     public DadParticipantStatusSnapshot BuildStatusSnapshot(
@@ -1430,12 +1433,12 @@ public sealed class DadPresenceService
     {
         if (localCharacter == null) return null;
         var refreshed = localCharacter.Clone();
-        if (observation.Character is { CurrentJobId: not null } observed)
+        if (observation.Character is { } observed)
         {
             refreshed.CurrentJobId = observed.CurrentJobId;
             refreshed.CurrentJobAbbrev = observed.CurrentJobAbbrev;
             refreshed.CurrentLevel = observed.CurrentLevel;
-            if (observed.CurrentJobId.Value != 0 && observed.CurrentLevel.HasValue)
+            if (observed.CurrentJobId is > 0 && observed.CurrentLevel.HasValue)
                 refreshed.JobLevels[observed.CurrentJobId.Value] = observed.CurrentLevel.Value;
         }
         return refreshed;
@@ -1765,7 +1768,7 @@ public sealed class DadPresenceService
         lastRequestedJobPreparationTransition = string.Empty;
     }
 
-    private void AdvanceRequestedJobPreparation(DadAcquiredCharacter? localCharacter)
+    private void AdvanceRequestedJobPreparation(DadAcquiredCharacter? localCharacter, uint? objectTableJobId)
     {
         if (!requestedJobPreparationKey.HasValue)
         {
@@ -1859,7 +1862,7 @@ public sealed class DadPresenceService
                 expected,
                 CurrentParticipant.Character.CurrentJobId.GetValueOrDefault());
             log.Information(
-                "[dad] Requested-job preparation outcome request={RequestId} slot={SlotId} account={AccountKey} character={CharacterKey} contentId={ContentId} worker={WorkerSessionId} requestedJob={RequestedJobId} currentJob={CurrentJobId} status={Status} terminal={Terminal} permitsParty={PermitsParty} gearset={GearsetId} attempt={AttemptCount}/{MaxAttemptCount} summary={Summary}.",
+                "[dad] Requested-job preparation outcome request={RequestId} slot={SlotId} account={AccountKey} character={CharacterKey} contentId={ContentId} worker={WorkerSessionId} requestedJob={RequestedJobId} currentJob={CurrentJobId} objectTableJob={ObjectTableJobId} status={Status} terminal={Terminal} permitsParty={PermitsParty} gearset={GearsetId} attempt={AttemptCount}/{MaxAttemptCount} summary={Summary}.",
                 expected.RunId,
                 expected.SlotId,
                 expected.AccountKey,
@@ -1868,6 +1871,7 @@ public sealed class DadPresenceService
                 expected.WorkerSessionId,
                 expected.RequiredJobId?.ToString() ?? "(current)",
                 CurrentParticipant.Character.CurrentJobId.GetValueOrDefault(),
+                objectTableJobId.GetValueOrDefault(),
                 proof.Status,
                 DadRequestedJobPreparationProofRules.IsTerminal(proof.Status),
                 permitsReadiness,
