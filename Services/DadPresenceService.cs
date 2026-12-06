@@ -1848,6 +1848,7 @@ public sealed class DadPresenceService
             "|",
             proof.Status,
             proof.AttemptCount,
+            proof.Summary,
             proof.SelectedGearsetId,
             proof.FailureReason);
         if (!string.Equals(transition, lastRequestedJobPreparationTransition, StringComparison.Ordinal))

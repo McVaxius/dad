@@ -147,7 +147,7 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
                     var result = inventory->MoveItemSlot(inventoryType, slot, InventoryType.EquippedItems,
                         DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex);
                     return result == 0 ? DadClassJobEquipAttemptResult.Success() :
-                        DadClassJobEquipAttemptResult.RetryableFailure($"The game rejected equip of soul crystal {promotion.SoulCrystalItemId} from {inventoryType} with result {result}.");
+                        DadClassJobEquipAttemptResult.NativeEquipRejected($"The game rejected equip of soul crystal {promotion.SoulCrystalItemId} from {inventoryType} with result {result}.");
                 }
             }
             return DadClassJobEquipAttemptResult.Rejected("The requested job's soul crystal is absent from the Armoury Chest and inventory.");

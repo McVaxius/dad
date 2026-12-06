@@ -44,6 +44,8 @@ public sealed class DadRequestedJobPreparationProof
     public DateTime UpdatedAtUtc { get; set; }
     public string Summary { get; set; } = string.Empty;
     public string FailureReason { get; set; } = string.Empty;
+    internal DateTime? FirstSoulCrystalWaitAtUtc { get; set; }
+    internal int SoulCrystalRejectionCount { get; set; }
     internal int GearsetSaveAttemptsRemaining { get; set; }
     internal DateTime NextGearsetSaveAtUtc { get; set; }
 
@@ -172,11 +174,15 @@ public sealed class DadClassJobGearsetCatalogSnapshot
 public readonly record struct DadClassJobEquipAttemptResult(bool Accepted, string FailureReason)
 {
     public bool CanRetry { get; init; }
+    internal bool WasNativeEquipRejected { get; init; }
 
     public static DadClassJobEquipAttemptResult Success() => new(true, string.Empty);
 
     public static DadClassJobEquipAttemptResult RetryableFailure(string failureReason)
         => Rejected(failureReason) with { CanRetry = true };
+
+    internal static DadClassJobEquipAttemptResult NativeEquipRejected(string failureReason)
+        => RetryableFailure(failureReason) with { WasNativeEquipRejected = true };
 
     public static DadClassJobEquipAttemptResult Rejected(string failureReason)
         => new(

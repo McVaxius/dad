@@ -190,11 +190,6 @@ public sealed class DadRequestedJobPreparationGate
     {
         var requiredJobId = proof.Key.RequiredJobId!.Value;
         var gearsetId = proof.SelectedGearsetId!.Value;
-        if (proof.FailureReason.Length > 0 && nowUtc - proof.EquipAcceptedAtUtc >= VerificationTimeout)
-        {
-            return SoftFail(proof, nowUtc, proof.FailureReason);
-        }
-
         if (!observation.IsSafeToEquip)
         {
             proof.UpdatedAtUtc = nowUtc;
@@ -216,7 +211,23 @@ public sealed class DadRequestedJobPreparationGate
                 proof.LastAttemptAtUtc = nowUtc;
                 proof.UpdatedAtUtc = nowUtc;
                 proof.FailureReason = equipped.FailureReason;
-                proof.Summary = equipped.FailureReason;
+                if (equipped.WasNativeEquipRejected)
+                {
+                    proof.FirstSoulCrystalWaitAtUtc = null;
+                    if (++proof.SoulCrystalRejectionCount >= MaxAttemptCount)
+                        return SoftFail(proof, nowUtc, equipped.FailureReason);
+
+                    proof.Summary = $"Soul-crystal equip attempt {proof.SoulCrystalRejectionCount}/{MaxAttemptCount} rejected. Waiting to retry. {equipped.FailureReason}";
+                }
+                else
+                {
+                    proof.FirstSoulCrystalWaitAtUtc ??= nowUtc;
+                    if (nowUtc - proof.FirstSoulCrystalWaitAtUtc >= VerificationTimeout)
+                        return SoftFail(proof, nowUtc, equipped.FailureReason);
+
+                    proof.Summary = equipped.FailureReason;
+                }
+
                 return proof.Clone();
             }
 
