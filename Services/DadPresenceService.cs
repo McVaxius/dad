@@ -31,7 +31,6 @@ public sealed class DadPresenceService
     private string assignedSlotId = string.Empty;
     private DadRequestedJobPreparationKey? requestedJobPreparationKey;
     private string lastRequestedJobPreparationTransition = string.Empty;
-    private DateTime? lastRequestedJobCharacterWindowOpenAtUtc;
     private readonly DadImmutableCommandRegistry assignmentCommandRegistry = new();
     private readonly DadImmutableCommandRegistry travelTargetCommandRegistry = new();
     private readonly DadRunCancellationLedger cancelledAssignmentRuns = new(StringComparer.Ordinal);
@@ -1767,7 +1766,6 @@ public sealed class DadPresenceService
         requestedJobPreparationKey = key;
         CurrentParticipant.RequestedJobPreparation = null;
         lastRequestedJobPreparationTransition = string.Empty;
-        lastRequestedJobCharacterWindowOpenAtUtc = null;
     }
 
     private void AdvanceRequestedJobPreparation(DadAcquiredCharacter? localCharacter, uint? objectTableJobId)
@@ -1849,32 +1847,13 @@ public sealed class DadPresenceService
                 : null);
         CurrentParticipant.RequestedJobPreparation = proof;
 
-        // A promotion first equips the base gearset. Refresh after the job-changing equip.
-        var verifyCharacterWindow = proof.EquipAcceptedAtUtc.HasValue &&
-            (proof.PromotionBaseClassJobId == null || proof.SoulCrystalEquipSubmitted) &&
-            (proof.Status == DadRequestedJobPreparationStatus.AwaitingVerification ||
-             previousProof?.Status == DadRequestedJobPreparationStatus.AwaitingVerification);
-        var characterWindow = "unchecked";
-        if (verifyCharacterWindow)
-        {
-            if (proof.EquipAcceptedAtUtc != previousProof?.EquipAcceptedAtUtc)
-                lastRequestedJobCharacterWindowOpenAtUtc = null;
-
-            var openIfClosed = safeToEquip && proof.Status == DadRequestedJobPreparationStatus.AwaitingVerification &&
-                (!lastRequestedJobCharacterWindowOpenAtUtc.HasValue ||
-                 nowUtc - lastRequestedJobCharacterWindowOpenAtUtc.Value >= DadRequestedJobPreparationGate.RetryInterval);
-            if (openIfClosed)
-                lastRequestedJobCharacterWindowOpenAtUtc = nowUtc;
-            characterWindow = classJobGearsetGateway.ObserveCharacterWindow(openIfClosed) ? "ready" : "not ready";
-        }
         var transition = string.Join(
             "|",
             proof.Status,
             proof.AttemptCount,
             proof.Summary,
             proof.SelectedGearsetId,
-            proof.FailureReason,
-            characterWindow);
+            proof.FailureReason);
         if (!string.Equals(transition, lastRequestedJobPreparationTransition, StringComparison.Ordinal))
         {
             lastRequestedJobPreparationTransition = transition;
@@ -1883,7 +1862,7 @@ public sealed class DadPresenceService
                 expected,
                 CurrentParticipant.Character.CurrentJobId.GetValueOrDefault());
             log.Information(
-                "[dad] Requested-job preparation outcome request={RequestId} slot={SlotId} account={AccountKey} character={CharacterKey} contentId={ContentId} worker={WorkerSessionId} requestedJob={RequestedJobId} currentJob={CurrentJobId} objectTableJob={ObjectTableJobId} characterWindow={CharacterWindow} status={Status} terminal={Terminal} permitsParty={PermitsParty} gearset={GearsetId} attempt={AttemptCount}/{MaxAttemptCount} summary={Summary}.",
+                "[dad] Requested-job preparation outcome request={RequestId} slot={SlotId} account={AccountKey} character={CharacterKey} contentId={ContentId} worker={WorkerSessionId} requestedJob={RequestedJobId} currentJob={CurrentJobId} objectTableJob={ObjectTableJobId} status={Status} terminal={Terminal} permitsParty={PermitsParty} gearset={GearsetId} attempt={AttemptCount}/{MaxAttemptCount} summary={Summary}.",
                 expected.RunId,
                 expected.SlotId,
                 expected.AccountKey,
@@ -1893,7 +1872,6 @@ public sealed class DadPresenceService
                 expected.RequiredJobId?.ToString() ?? "(current)",
                 CurrentParticipant.Character.CurrentJobId.GetValueOrDefault(),
                 objectTableJobId.GetValueOrDefault(),
-                characterWindow,
                 proof.Status,
                 DadRequestedJobPreparationProofRules.IsTerminal(proof.Status),
                 permitsReadiness,
@@ -1946,7 +1924,6 @@ public sealed class DadPresenceService
         requestedJobPreparationBypassesPostAr = false;
         CurrentParticipant.RequestedJobPreparation = null;
         lastRequestedJobPreparationTransition = string.Empty;
-        lastRequestedJobCharacterWindowOpenAtUtc = null;
     }
 
     private void ResetRunContext()

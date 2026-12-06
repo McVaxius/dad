@@ -1,3 +1,7 @@
+## 2026-12-05 - 2.1.0.28 - Soul-crystal equipment
+
+- **Fixed automatic soul-crystal equip.** DAD activates the job when equipping its crystal. The Character window can stay closed.
+
 ## 2026-12-05 - 2.1.0.27 - Character window refresh
 
 - **Updated job change verification.** DAD opens the Character window after the game accepts a job-changing equip so the game can refresh the active job.

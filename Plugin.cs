@@ -299,7 +299,7 @@ public sealed partial class Plugin : IDalamudPlugin
         PartyInviteGateway = new InfoProxyPartyInviteGateway(Configuration, Framework, PlayerState, PartyList, Condition, Log);
         PartyTeardownService = new DadPartyTeardownService(Configuration, PartyList, PlayerState, Condition, Log);
         var requestedJobPreparationGate = new DadRequestedJobPreparationGate();
-        var classJobGearsetGateway = new DadClassJobGearsetGateway(Framework, Log);
+        var classJobGearsetGateway = new DadClassJobGearsetGateway(Framework);
         PresenceService = new DadPresenceService(
             Configuration,
             ConfigManager,

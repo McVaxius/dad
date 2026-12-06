@@ -14,24 +14,7 @@ public sealed class DadReliabilityIntegrationSourceContractTests
         var gateway = ReadRepositorySource("Services", "DadClassJobGearsetGateway.cs");
         Assert.Contains("Plugin.PlayerState.ClassJob.RowId != promotion.BaseClassJobId", gateway);
         Assert.Contains("Plugin.PlayerState.ClassJob.RowId != expectedJobId", gateway);
-    }
-
-    [Fact]
-    public void AcceptedJobEquipOpensCharacterWindowAndChecksVisibility()
-    {
-        var presence = ReadRepositorySource("Services", "DadPresenceService.cs");
-        Assert.Contains("proof.PromotionBaseClassJobId == null || proof.SoulCrystalEquipSubmitted", presence);
-        Assert.Contains("safeToEquip && proof.Status == DadRequestedJobPreparationStatus.AwaitingVerification", presence);
-        Assert.Contains("nowUtc - lastRequestedJobCharacterWindowOpenAtUtc.Value >= DadRequestedJobPreparationGate.RetryInterval", presence);
-        Assert.Contains("classJobGearsetGateway.ObserveCharacterWindow(openIfClosed)", presence);
-
-        var gateway = ReadRepositorySource("Services", "DadClassJobGearsetGateway.cs");
-        var observe = gateway.IndexOf("public bool ObserveCharacterWindow(", StringComparison.Ordinal);
-        Assert.True(observe >= 0);
-        var visible = gateway.IndexOf("if (addon != null && addon->IsVisible)", observe, StringComparison.Ordinal);
-        var show = gateway.IndexOf("agent->Show();", observe, StringComparison.Ordinal);
-        var verified = gateway.IndexOf("return addon != null && addon->IsVisible && addon->IsReady;", observe, StringComparison.Ordinal);
-        Assert.True(visible > observe && show > visible && verified > show);
+        Assert.Contains("DadDutyLifecycleRules.SoulCrystalEquippedSlotIndex, true);", gateway);
     }
 
     [Fact]
