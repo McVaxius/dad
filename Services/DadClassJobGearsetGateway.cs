@@ -2,6 +2,8 @@ using dad.Models;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using Lumina.Excel.Sheets;
 
@@ -16,11 +18,13 @@ internal interface IDadClassJobGearsetGateway
     DadClassJobEquipAttemptResult TryEquipSoulCrystal(int gearsetId, uint expectedJobId);
 
     DadClassJobEquipAttemptResult TryUpdatePromotedGearset(int gearsetId, uint expectedJobId);
+
+    bool ObserveCharacterWindow(bool openIfClosed);
 }
 
 // The only unsafe boundary for requested-job preparation. Callers must still supply the gate with
 // a safe-to-equip observation before invoking TryEquip.
-internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : IDadClassJobGearsetGateway
+internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework, IPluginLog log) : IDadClassJobGearsetGateway
 {
     private const int GearsetCapacity = 100;
 
@@ -196,6 +200,37 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
         catch (Exception ex)
         {
             return DadClassJobEquipAttemptResult.Rejected($"Updating the promoted gearset threw {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    public bool ObserveCharacterWindow(bool openIfClosed)
+    {
+        RequireFrameworkThread();
+        try
+        {
+            var manager = RaptureAtkUnitManager.Instance();
+            if (manager == null)
+                return false;
+
+            var addon = manager->GetAddonByName("Character");
+            if (addon != null && addon->IsVisible)
+                return addon->IsReady;
+            if (!openIfClosed || !IsSafePlayer())
+                return false;
+
+            var agent = AgentStatus.Instance();
+            if (agent == null)
+                return false;
+
+            agent->Show();
+            addon = manager->GetAddonByName("Character");
+            return addon != null && addon->IsVisible && addon->IsReady;
+        }
+        catch (Exception ex)
+        {
+            if (openIfClosed)
+                log.Warning(ex, "[dad] Could not open the Character window for job verification.");
+            return false;
         }
     }
 

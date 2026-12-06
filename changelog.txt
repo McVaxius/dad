@@ -1,3 +1,7 @@
+## 2026-12-05 - 2.1.0.27 - Character window refresh
+
+- **Updated job change verification.** DAD opens the Character window after the game accepts a job-changing equip so the game can refresh the active job.
+
 ## 2026-12-05 - 2.1.0.26 - Job change detection
 
 - **Fixed job change detection.** DAD reads the game’s current job directly when confirming that a character is ready to queue.
