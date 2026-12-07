@@ -1,3 +1,8 @@
+## 2026-12-07 - 2.1.0.29 - Schedule resume and Arcanist job preparation
+
+- **Added a saved run selector in Schedules.** Select **Resume from saved run** and pick a blocked or cancelled run by date, preset, entry, and repeat.
+- **Updated Arcanist job preparation.** DAD tries the requested Summoner or Scholar crystal twice, then tries the other crystal if needed. If the other job activates, DAD retries the requested job before queueing.
+
 ## 2026-12-05 - 2.1.0.28 - Soul-crystal equipment
 
 - **Fixed automatic soul-crystal equip.** DAD activates the job when equipping its crystal. The Character window can stay closed.

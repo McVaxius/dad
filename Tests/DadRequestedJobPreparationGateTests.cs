@@ -74,6 +74,64 @@ public sealed class DadRequestedJobPreparationGateTests
     }
 
     [Theory]
+    [InlineData(27u, 28u, true)]
+    [InlineData(28u, 27u, true)]
+    [InlineData(27u, 28u, false)]
+    [InlineData(28u, 27u, false)]
+    public void ArcanistTriesRequestedCrystalTwiceBeforeSiblingAndRequiresRequestedJob(uint required, uint sibling, bool siblingActivates)
+    {
+        const uint arcanist = 26;
+        var gate = new DadRequestedJobPreparationGate();
+        var key = Key(required);
+        var catalog = DadClassJobGearsetCatalogSnapshot.Success(
+            [new DadClassJobGearsetSnapshot(7, arcanist, true, true)],
+            [new DadClassJobPromotionSnapshot(required, arcanist, 10000 + required),
+             new DadClassJobPromotionSnapshot(sibling, arcanist, 10000 + sibling)]);
+        List<uint> actions = [];
+        uint currentJob = arcanist;
+        var saves = 0;
+
+        DadClassJobEquipAttemptResult Equip(int gearset, uint job)
+        {
+            Assert.Equal(7, gearset);
+            if (job != arcanist)
+            {
+                Assert.Equal(arcanist, currentJob);
+                Assert.Equal(arcanist, actions[^1]);
+            }
+            actions.Add(job);
+            var jobAttempts = actions.Count(action => action == job);
+            if (job == arcanist || siblingActivates && (job == sibling && jobAttempts == 2 || job == required && jobAttempts == 4))
+                currentJob = job;
+            // Exercise both a native rejection and an accepted equip with no job change.
+            return job != arcanist && jobAttempts == 1
+                ? DadClassJobEquipAttemptResult.NativeEquipRejected("Crystal equip rejected.")
+                : DadClassJobEquipAttemptResult.Success();
+        }
+
+        DadRequestedJobPreparationProof? proof = null;
+        for (var second = 0; second < 65; second++)
+        {
+            var observedJob = currentJob;
+            proof = gate.Advance(key, Observation(key, observedJob, catalog: catalog), Start.AddSeconds(second),
+                id => Equip(id, arcanist), tryUpdateGearset: id =>
+                {
+                    Assert.Equal(7, id);
+                    Assert.Equal(required, currentJob);
+                    saves++;
+                    return DadClassJobEquipAttemptResult.Rejected("Gearset save unavailable.");
+                }, tryEquipArcanist: Equip);
+            Assert.Equal(observedJob == required, DadRequestedJobPreparationProofRules.PermitsReadiness(proof, key, observedJob));
+        }
+
+        Assert.Equal(siblingActivates
+            ? [arcanist, required, arcanist, required, arcanist, sibling, arcanist, sibling, arcanist, required, arcanist, required]
+            : new uint[] { arcanist, required, arcanist, required, arcanist, sibling, arcanist, sibling }, actions);
+        Assert.Equal(siblingActivates ? DadRequestedJobPreparationStatus.Switched : DadRequestedJobPreparationStatus.SoftFailed, proof!.Status);
+        Assert.Equal(siblingActivates ? 1 : 0, saves);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void PromotionRejectsWrongIdentityAndUnsafeStateBeforeEveryMutation(bool crystalSubmitted)

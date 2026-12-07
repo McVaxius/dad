@@ -1844,7 +1844,10 @@ public sealed class DadPresenceService
                 : null,
             expected.RequiredJobId.HasValue
                 ? gearsetId => classJobGearsetGateway.TryUpdatePromotedGearset(gearsetId, expected.RequiredJobId.Value)
-                : null);
+                : null,
+            tryEquipArcanist: (gearsetId, jobId) => jobId == DadRequestedJobPreparationGate.Arcanist
+                ? classJobGearsetGateway.TryEquip(gearsetId, jobId, waitForEquipment: true)
+                : classJobGearsetGateway.TryEquipSoulCrystal(gearsetId, jobId));
         CurrentParticipant.RequestedJobPreparation = proof;
 
         var transition = string.Join(

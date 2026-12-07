@@ -281,16 +281,13 @@ public sealed class DadP1191PerformanceAndCrewUxTests
         Assert.Contains("GetRecentSchedulerResults()", status, StringComparison.Ordinal);
         Assert.DoesNotContain("GetQueueSnapshot()", builder, StringComparison.Ordinal);
         Assert.DoesNotContain("GetQueueSnapshot()", status, StringComparison.Ordinal);
-        Assert.Matches(
-            @"var retryEligibility = activeScheduleLocked\s+\? new DadScheduleRetryResult \{ Summary = ActiveScheduleBlocker \}" +
-            @"\s+: latestFailedRun == null\s+\? [^\r\n]+\s+: plugin\.SchedulerService\.EvaluateFailedEntryRetry\(",
-            builder);
-        Assert.Contains("UiGui.SetTooltip(retryEligibility.Summary)", builder, StringComparison.Ordinal);
-        Assert.Contains("DrawRetryFailedEntryPopup(runState, activeScheduleLocked)", builder, StringComparison.Ordinal);
-        Assert.Matches(
-            @"var eligibility = activeScheduleLocked\s+\? new DadScheduleRetryResult \{ Summary = ActiveScheduleBlocker \}" +
-            @"\s+: plugin\.SchedulerService\.EvaluateFailedEntryRetry\(",
-            retryPopup);
+        Assert.DoesNotContain("EvaluateFailedEntryRetry(", builder, StringComparison.Ordinal);
+        Assert.Contains("pendingRetryScheduleRunId = string.Empty;", builder, StringComparison.Ordinal);
+        Assert.Contains("DrawRetryFailedEntryPopup(runState, activeScheduleLocked, schedule.ScheduleId, recentResults)", builder, StringComparison.Ordinal);
+        Assert.Contains("DadScheduleRules.IsExplicitResumeCandidate(result)", retryPopup, StringComparison.Ordinal);
+        Assert.Contains("pendingRetryScheduleRunId = candidate.RunId;", retryPopup, StringComparison.Ordinal);
+        Assert.Contains("FailedRunId = selected?.RunId ?? string.Empty", retryPopup, StringComparison.Ordinal);
+        Assert.Contains("plugin.SchedulerService.EvaluateFailedEntryRetry(request,", retryPopup, StringComparison.Ordinal);
         Assert.Contains("ImGui.BeginDisabled(!eligibility.Eligible)", retryPopup, StringComparison.Ordinal);
         Assert.Matches(@"ImGui\.EndDisabled\(\);\s+ImGui\.SameLine\(\);\s+if \(UiGui\.Button\(""Cancel""\)\)", retryPopup);
     }

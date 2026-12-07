@@ -8,6 +8,10 @@ public sealed class DadRequestedJobPreparationGate
     public static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan VerificationTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan SoulCrystalRetryInterval = TimeSpan.FromSeconds(2);
+    internal const uint Arcanist = 26;
+    private const uint Summoner = 27;
+    private const uint Scholar = 28;
+    private const int ArcanistAttemptsPerStone = 2;
 
     private readonly Dictionary<DadRequestedJobPreparationKey, DadRequestedJobPreparationProof> proofs =
         new(DadRequestedJobPreparationKeyComparer.Instance);
@@ -39,7 +43,8 @@ public sealed class DadRequestedJobPreparationGate
         DateTime nowUtc,
         Func<int, DadClassJobEquipAttemptResult>? tryEquip,
         Func<int, DadClassJobEquipAttemptResult>? tryEquipSoulCrystal = null,
-        Func<int, DadClassJobEquipAttemptResult>? tryUpdateGearset = null)
+        Func<int, DadClassJobEquipAttemptResult>? tryUpdateGearset = null,
+        Func<int, uint, DadClassJobEquipAttemptResult>? tryEquipArcanist = null)
     {
         if (!expected.IsValid)
             return CancelInvalid(expected, nowUtc);
@@ -90,7 +95,9 @@ public sealed class DadRequestedJobPreparationGate
         }
 
         if (proof.Status == DadRequestedJobPreparationStatus.AwaitingVerification && proof.PromotionBaseClassJobId.HasValue)
-            return AdvancePromotion(proof, observation, nowUtc, tryEquipSoulCrystal);
+            return proof.PromotionBaseClassJobId == Arcanist && requiredJobId is Summoner or Scholar && tryEquipArcanist != null
+                ? AdvanceArcanistPromotion(proof, observation, nowUtc, requiredJobId, tryEquipArcanist)
+                : AdvancePromotion(proof, observation, nowUtc, tryEquipSoulCrystal);
 
         if (proof.Status == DadRequestedJobPreparationStatus.AwaitingVerification)
         {
@@ -243,6 +250,108 @@ public sealed class DadRequestedJobPreparationGate
         if (proof.EquipAcceptedAtUtc.HasValue && nowUtc - proof.EquipAcceptedAtUtc.Value >= VerificationTimeout)
             return SoftFail(proof, nowUtc, $"Class/job promotion did not reach {(proof.SoulCrystalEquipSubmitted ? requiredJobId : proof.PromotionBaseClassJobId)} within five seconds; the gearset was not updated.");
         return proof.Clone();
+    }
+
+    private static DadRequestedJobPreparationProof AdvanceArcanistPromotion(
+        DadRequestedJobPreparationProof proof,
+        DadRequestedJobPreparationObservation observation,
+        DateTime nowUtc,
+        uint requiredJobId,
+        Func<int, uint, DadClassJobEquipAttemptResult> equip)
+    {
+        if (!observation.IsSafeToEquip)
+        {
+            proof.Summary = "Arcanist promotion is waiting for safe equipment state.";
+            return proof.Clone();
+        }
+        if (nowUtc < proof.NextArcanistEquipAtUtc)
+            return proof.Clone();
+
+        const int fallbackEnd = ArcanistAttemptsPerStone * 2;
+        var sibling = requiredJobId == Summoner ? Scholar : Summoner;
+        var attempts = proof.ArcanistCrystalAttempts;
+        var gearset = proof.SelectedGearsetId!.Value;
+
+        if (proof.ArcanistGearsetResetPending)
+        {
+            var reset = InvokePromotionAction(id => equip(id, Arcanist), gearset, "Re-equipping the Arcanist gearset");
+            if (!reset.Accepted)
+            {
+                proof.FirstSoulCrystalWaitAtUtc ??= nowUtc;
+                if (!reset.CanRetry || nowUtc - proof.FirstSoulCrystalWaitAtUtc >= VerificationTimeout)
+                    return SoftFail(proof, nowUtc, reset.FailureReason);
+                proof.NextArcanistEquipAtUtc = nowUtc + SoulCrystalRetryInterval;
+                proof.Summary = reset.FailureReason;
+                return proof.Clone();
+            }
+
+            proof.ArcanistGearsetResetPending = false;
+            proof.FirstSoulCrystalWaitAtUtc = null;
+            proof.EquipAcceptedAtUtc = nowUtc;
+            proof.NextArcanistEquipAtUtc = nowUtc + SoulCrystalRetryInterval;
+            proof.Summary = "Arcanist gearset was accepted; waiting for equipment to settle.";
+            return proof.Clone();
+        }
+
+        if (proof.SoulCrystalEquipSubmitted)
+        {
+            if (attempts > ArcanistAttemptsPerStone && attempts <= fallbackEnd && observation.CurrentJobId == sibling)
+            {
+                proof.ArcanistCrystalAttempts = fallbackEnd;
+                return ResetArcanist($"Alternate class/job {sibling} confirmed; restoring requested class/job {requiredJobId}.");
+            }
+            if (proof.EquipAcceptedAtUtc is { } acceptedAt && nowUtc - acceptedAt < VerificationTimeout)
+                return proof.Clone();
+            var expiredJob = attempts > ArcanistAttemptsPerStone && attempts <= fallbackEnd ? sibling : requiredJobId;
+            return RetryOrFail($"The game accepted the crystal, but class/job {expiredJob} was not observed within five seconds.");
+        }
+
+        if (observation.CurrentJobId != Arcanist)
+            return proof.EquipAcceptedAtUtc is { } gearsetAcceptedAt && nowUtc - gearsetAcceptedAt >= VerificationTimeout
+                ? SoftFail(proof, nowUtc, "The selected gearset did not return to Arcanist within five seconds.")
+                : proof.Clone();
+
+        var crystalJob = attempts >= ArcanistAttemptsPerStone && attempts < fallbackEnd ? sibling : requiredJobId;
+        var attempt = attempts % ArcanistAttemptsPerStone + 1;
+        var result = InvokePromotionAction(id => equip(id, crystalJob), gearset, $"Equipping the crystal for class/job {crystalJob}");
+        if (result.CanRetry && !result.WasNativeEquipRejected)
+        {
+            proof.FirstSoulCrystalWaitAtUtc ??= nowUtc;
+            if (nowUtc - proof.FirstSoulCrystalWaitAtUtc < VerificationTimeout)
+            {
+                proof.NextArcanistEquipAtUtc = nowUtc + SoulCrystalRetryInterval;
+                proof.Summary = result.FailureReason;
+                return proof.Clone();
+            }
+        }
+
+        ++proof.ArcanistCrystalAttempts;
+        proof.FirstSoulCrystalWaitAtUtc = null;
+        if (!result.Accepted)
+            return RetryOrFail($"Class/job {crystalJob} crystal attempt {attempt}/{ArcanistAttemptsPerStone}: {result.FailureReason}");
+
+        proof.SoulCrystalEquipSubmitted = true;
+        proof.EquipAcceptedAtUtc = nowUtc;
+        proof.UpdatedAtUtc = nowUtc;
+        proof.FailureReason = string.Empty;
+        proof.Summary = $"Class/job {crystalJob} crystal attempt {attempt}/{ArcanistAttemptsPerStone} accepted; waiting to observe the job.";
+        return proof.Clone();
+
+        DadRequestedJobPreparationProof RetryOrFail(string reason)
+            => proof.ArcanistCrystalAttempts == fallbackEnd || proof.ArcanistCrystalAttempts == fallbackEnd + ArcanistAttemptsPerStone
+                ? SoftFail(proof, nowUtc, reason)
+                : ResetArcanist(reason);
+
+        DadRequestedJobPreparationProof ResetArcanist(string summary)
+        {
+            proof.SoulCrystalEquipSubmitted = false;
+            proof.ArcanistGearsetResetPending = true;
+            proof.FirstSoulCrystalWaitAtUtc = null;
+            proof.NextArcanistEquipAtUtc = nowUtc + SoulCrystalRetryInterval;
+            proof.UpdatedAtUtc = nowUtc;
+            proof.Summary = summary;
+            return proof.Clone();
+        }
     }
 
     private static void TrySavePromotedGearset(

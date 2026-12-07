@@ -2298,20 +2298,9 @@ public sealed partial class MainWindow : Window, IDisposable
                               missingPresetCount == 0 &&
                               !activeScheduleLocked &&
                               !Plugin.IsBusy(runState.VisibleRun);
-        var latestFailedRun = recentResults.FirstOrDefault(result =>
+        var canChooseResumeRun = recentResults.Any(result =>
             string.Equals(result.ScheduleId, schedule.ScheduleId, StringComparison.OrdinalIgnoreCase) &&
-            result.Status == DadScheduleRunStatus.Blocked);
-        var retryEligibility = activeScheduleLocked
-            ? new DadScheduleRetryResult { Summary = ActiveScheduleBlocker }
-            : latestFailedRun == null
-                ? new DadScheduleRetryResult { Summary = "No failed schedule entry is available to resume." }
-                : plugin.SchedulerService.EvaluateFailedEntryRetry(
-                    new DadScheduleRetryRequest
-                    {
-                        FailedRunId = latestFailedRun.RunId,
-                        RequestedBy = "schedule-ui-retry",
-                    },
-                    Plugin.IsBusy(runState.VisibleRun));
+            DadScheduleRules.IsExplicitResumeCandidate(result));
         var schedulerHistory = plugin.SchedulerService.GetRecentSchedulerResults();
         var skipBadges = DadScheduleSkipBadgeProjection.Build(
             schedule,
@@ -2352,15 +2341,15 @@ public sealed partial class MainWindow : Window, IDisposable
             DadUi.SameLineIfFits(DadUi.ButtonWidth("Open Status"));
             if (UiGui.SmallButton("Open Status"))
                 NavigateToStatus(activeScheduleLocked ? DadStatusWindowTab.CurrentActivity : DadStatusWindowTab.QueueHistory);
-            DadUi.SameLineIfFits(DadUi.ButtonWidth("Resume from failed entry"));
-            ImGui.BeginDisabled(latestFailedRun == null || !retryEligibility.Eligible);
-            if (UiGui.SmallButton("Resume from failed entry") && latestFailedRun != null)
+            DadUi.SameLineIfFits(DadUi.ButtonWidth("Resume from saved run"));
+            ImGui.BeginDisabled(activeScheduleLocked || !canChooseResumeRun);
+            if (UiGui.SmallButton("Resume from saved run"))
             {
-                pendingRetryScheduleRunId = latestFailedRun.RunId;
+                pendingRetryScheduleRunId = string.Empty;
                 openRetryFailedEntryPopup = true;
             }
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                UiGui.SetTooltip(retryEligibility.Summary);
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled) && !canChooseResumeRun)
+                UiGui.SetTooltip("No blocked or cancelled runs to resume for this schedule.");
             ImGui.EndDisabled();
 
             if (activeScheduleLocked)
@@ -2454,33 +2443,57 @@ public sealed partial class MainWindow : Window, IDisposable
 
         ImGui.EndTable();
         if (openRetryFailedEntryPopup)
-            ImGui.OpenPopup("Confirm retry failed schedule entry##dad-schedule-retry-confirm");
-        DrawRetryFailedEntryPopup(runState, activeScheduleLocked);
+            ImGui.OpenPopup("Resume schedule run##dad-schedule-retry-confirm");
+        DrawRetryFailedEntryPopup(runState, activeScheduleLocked, schedule.ScheduleId, recentResults);
     }
 
-    private void DrawRetryFailedEntryPopup(DadVisibleRunState runState, bool activeScheduleLocked)
+    private void DrawRetryFailedEntryPopup(DadVisibleRunState runState, bool activeScheduleLocked,
+        string scheduleId, IReadOnlyList<DadScheduleRunResult> recentResults)
     {
         if (!UiGui.BeginConfirmationPopup(
-                "Confirm retry failed schedule entry##dad-schedule-retry-confirm",
+                "Resume schedule run##dad-schedule-retry-confirm",
                 ImGuiWindowFlags.AlwaysAutoResize))
         {
             return;
         }
 
+        var candidates = recentResults.Where(result =>
+            string.Equals(result.ScheduleId, scheduleId, StringComparison.OrdinalIgnoreCase) &&
+            DadScheduleRules.IsExplicitResumeCandidate(result)).ToArray();
+        var selected = candidates.FirstOrDefault(result =>
+            string.Equals(result.RunId, pendingRetryScheduleRunId, StringComparison.OrdinalIgnoreCase));
+        ImGui.SetNextItemWidth(540f);
+        if (UiGui.BeginCombo("Saved run", selected == null ? UiText.T("Choose a run") : FormatScheduleResumeRun(selected)))
+        {
+            foreach (var candidate in candidates)
+            {
+                if (UiGui.Selectable($"{FormatScheduleResumeRun(candidate)}##resume-{candidate.RunId}", candidate == selected))
+                {
+                    pendingRetryScheduleRunId = candidate.RunId;
+                    selected = candidate;
+                }
+                if (candidate == selected)
+                    ImGui.SetItemDefaultFocus();
+            }
+            UiGui.EndCombo();
+        }
+
         var request = new DadScheduleRetryRequest
         {
-            FailedRunId = pendingRetryScheduleRunId,
+            FailedRunId = selected?.RunId ?? string.Empty,
             RequestedBy = "schedule-ui-retry",
         };
         var eligibility = activeScheduleLocked
             ? new DadScheduleRetryResult { Summary = ActiveScheduleBlocker }
-            : plugin.SchedulerService.EvaluateFailedEntryRetry(request, Plugin.IsBusy(runState.VisibleRun));
-        UiGui.TextWrapped("Resume this failed Schedule entry from its persisted entry and repeat cursor?");
-        UiGui.TextWrapped("This creates a new Schedule run at the persisted cursor, retains prior history, requires every client and DAD/scheduler lane to be idle, and never replays automatically.");
+            : selected == null
+                ? new DadScheduleRetryResult { Summary = "Choose a run to resume." }
+                : plugin.SchedulerService.EvaluateFailedEntryRetry(request, Plugin.IsBusy(runState.VisibleRun));
+        if (selected != null)
+            DrawStatusRow("Reason", FormatText(selected.BlockedReason, selected.Summary));
         DrawStatusRow("Eligibility", eligibility.Summary);
 
         ImGui.BeginDisabled(!eligibility.Eligible);
-        if (UiGui.Button("Resume from failed entry"))
+        if (UiGui.Button("Resume"))
         {
             var retried = plugin.SchedulerService.RetryFailedEntry(
                 request,
@@ -2500,6 +2513,14 @@ public sealed partial class MainWindow : Window, IDisposable
             ImGui.CloseCurrentPopup();
         }
         ImGui.EndPopup();
+    }
+
+    private static string FormatScheduleResumeRun(DadScheduleRunResult run)
+    {
+        var timestamp = run.CompletedAtUtc.ToLocalTime().ToString("G", UiText.Current.Culture);
+        var status = UiText.T(run.Status.ToString());
+        var preset = FormatText(run.CurrentPresetName, run.CurrentGroupId);
+        return UiText.F($"{timestamp} · {status} · {preset} · Entry {run.CurrentEntryIndex + 1} · Repeat {run.RepeatIteration}");
     }
 
     private DadScheduleDefinition? EnsureScheduleSelection(IReadOnlyList<DadScheduleDefinition> schedules)

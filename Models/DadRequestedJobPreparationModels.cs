@@ -46,6 +46,9 @@ public sealed class DadRequestedJobPreparationProof
     public string FailureReason { get; set; } = string.Empty;
     internal DateTime? FirstSoulCrystalWaitAtUtc { get; set; }
     internal int SoulCrystalRejectionCount { get; set; }
+    internal int ArcanistCrystalAttempts { get; set; }
+    internal bool ArcanistGearsetResetPending { get; set; }
+    internal DateTime NextArcanistEquipAtUtc { get; set; }
     internal int GearsetSaveAttemptsRemaining { get; set; }
     internal DateTime NextGearsetSaveAtUtc { get; set; }
 

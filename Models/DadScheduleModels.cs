@@ -812,6 +812,10 @@ public static class DadScheduleRules
             or DadScheduleFailureKind.EntryTerminalFailure
             or DadScheduleFailureKind.CoordinatorReloadAbandonment;
 
+    internal static bool IsExplicitResumeCandidate(DadScheduleRunResult run)
+        => !run.DryRun && (run.Status == DadScheduleRunStatus.Blocked && IsRetryableFailure(run.FailureKind) ||
+            run.Status == DadScheduleRunStatus.Cancelled && run.FailureKind == DadScheduleFailureKind.Cancellation);
+
     internal static bool TryValidateRetryAvailability(
         bool scheduleRunActive,
         bool schedulerActive,
@@ -847,9 +851,14 @@ public static class DadScheduleRules
         ArgumentNullException.ThrowIfNull(failed);
         ArgumentNullException.ThrowIfNull(schedule);
         schedule.Normalize();
-        if (failed.Status != DadScheduleRunStatus.Blocked || !IsRetryableFailure(failed.FailureKind))
+        if (!IsExplicitResumeCandidate(failed))
         {
-            blocker = $"Schedule failure kind {failed.FailureKind} cannot be resumed.";
+            blocker = "This schedule run cannot be resumed.";
+            return false;
+        }
+        if (!string.Equals(failed.ScheduleId, schedule.ScheduleId, StringComparison.OrdinalIgnoreCase))
+        {
+            blocker = "The selected run belongs to a different schedule.";
             return false;
         }
         if (failed.ScheduleRevisionAtStart <= 0 || schedule.Revision != failed.ScheduleRevisionAtStart)
@@ -906,7 +915,7 @@ public static class DadScheduleRules
             // Explicit resume is allowed, but cannot silently replenish auto-retries.
             DutyExitRetryCount = failed.DutyExitRetryCount,
         };
-        state.Summary = $"Resuming failed schedule entry {state.CurrentEntryIndex + 1}, repeat {state.RepeatIteration}: {state.CurrentPresetName}.";
+        state.Summary = $"Resuming schedule entry {state.CurrentEntryIndex + 1}, repeat {state.RepeatIteration}: {state.CurrentPresetName}.";
         return true;
     }
 

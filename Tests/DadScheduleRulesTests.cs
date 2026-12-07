@@ -542,7 +542,7 @@ public sealed class DadScheduleRulesTests
         Assert.Empty(retry.ActivePlannerRequestId);
         Assert.Equal(DadScheduleRunStatus.Running, retry.Status);
         Assert.Equal(DadScheduleRunPhase.StartingEntry, retry.Phase);
-        Assert.StartsWith("Resuming failed schedule entry", retry.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("Resuming schedule entry", retry.Summary, StringComparison.Ordinal);
         Assert.Equal(failureKind, failed.FailureKind);
         Assert.Equal("failed-run", failed.RunId);
     }
@@ -588,16 +588,31 @@ public sealed class DadScheduleRulesTests
     }
 
     [Fact]
-    public void CancellationRemainsTerminalAndNonResumable()
+    public void ExplicitlySelectedCancellationResumesItsOwnEntryAndLeavesHistoryIntact()
     {
+        var schedule = RetrySchedule();
+        var now = DateTime.UtcNow;
+        var older = RetryFailure(schedule, DadScheduleFailureKind.EntryTerminalFailure, now.AddDays(-3));
+        var stopped = RetryFailure(schedule, DadScheduleFailureKind.Cancellation, now);
+        stopped.RunId = "stopped-run";
+        stopped.Status = DadScheduleRunStatus.Cancelled;
+        stopped.CurrentEntryIndex = 0;
+        stopped.CurrentEntryId = "entry-a";
+        stopped.CurrentGroupId = "group-a";
+        stopped.RepeatIteration = 1;
         Assert.False(DadScheduleRules.IsRetryableFailure(DadScheduleFailureKind.Cancellation));
-        Assert.True(DadScheduleRules.TryValidateRetryAvailability(
-            scheduleRunActive: false,
-            schedulerActive: false,
-            dadWorkActive: false,
-            queuedJobCount: 0,
-            pendingCleanup: false,
-            out var blocker), blocker);
+        Assert.True(DadScheduleRules.IsExplicitResumeCandidate(older));
+        Assert.True(DadScheduleRules.IsExplicitResumeCandidate(stopped));
+        Assert.True(DadScheduleRules.TryCreateRetryState(stopped, schedule, "operator", now, out var resumed, out var blocker), blocker);
+        Assert.Equal(stopped.RunId, resumed.RetriedFromRunId);
+        Assert.Equal(stopped.CurrentEntryIndex, resumed.CurrentEntryIndex);
+        Assert.Equal(stopped.CurrentEntryId, resumed.CurrentEntryId);
+        Assert.Equal(stopped.RepeatIteration, resumed.RepeatIteration);
+        Assert.Equal(DadScheduleRunStatus.Cancelled, stopped.Status);
+        Assert.Equal(1, older.CurrentEntryIndex);
+        schedule.Revision++;
+        Assert.False(DadScheduleRules.TryCreateRetryState(stopped, schedule, "operator", now, out _, out blocker));
+        Assert.Contains("revision changed", blocker, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

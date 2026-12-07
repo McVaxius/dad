@@ -907,16 +907,11 @@ public sealed partial class DadSchedulerService
         var failed = failedMatches.Count == 1 ? failedMatches[0] : null;
         if (failed == null)
         {
-            result.Summary = "The failed schedule run is missing or no longer unique in persisted history.";
+            result.Summary = "The selected schedule run is missing or no longer unique in history.";
             return result;
         }
 
         result.FailureKind = failed.FailureKind;
-        if (!DadScheduleRules.IsRetryableFailure(failed.FailureKind))
-        {
-            result.Summary = $"Schedule failure kind {failed.FailureKind} cannot be resumed.";
-            return result;
-        }
         if (!DadScheduleRules.TryValidateRetryAvailability(
                 configuration.ActiveScheduleRun?.IsActive ?? false,
                 IsSchedulerActive,
@@ -932,7 +927,7 @@ public sealed partial class DadSchedulerService
         var schedule = FindSchedule(failed.ScheduleId);
         if (schedule == null)
         {
-            result.Summary = "The failed run's Schedule disappeared.";
+            result.Summary = "The selected run's schedule no longer exists.";
             return result;
         }
         if (!CanRunScheduleHere(schedule))
@@ -953,7 +948,7 @@ public sealed partial class DadSchedulerService
         }
 
         result.Eligible = true;
-        result.Summary = $"Failed entry {retryState.CurrentEntryIndex + 1}, repeat {retryState.RepeatIteration} can be resumed without changing prior history.";
+        result.Summary = $"{retryState.CurrentPresetName} · Entry {retryState.CurrentEntryIndex + 1} · Repeat {retryState.RepeatIteration} is ready to resume.";
         if (!startRetry)
             return result;
 

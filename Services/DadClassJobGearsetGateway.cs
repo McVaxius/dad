@@ -11,7 +11,7 @@ internal interface IDadClassJobGearsetGateway
 {
     DadClassJobGearsetCatalogSnapshot ReadCatalog();
 
-    DadClassJobEquipAttemptResult TryEquip(int gearsetId, uint expectedJobId);
+    DadClassJobEquipAttemptResult TryEquip(int gearsetId, uint expectedJobId, bool waitForEquipment = false);
 
     DadClassJobEquipAttemptResult TryEquipSoulCrystal(int gearsetId, uint expectedJobId);
 
@@ -62,7 +62,7 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
         }
     }
 
-    public DadClassJobEquipAttemptResult TryEquip(int gearsetId, uint expectedJobId)
+    public DadClassJobEquipAttemptResult TryEquip(int gearsetId, uint expectedJobId, bool waitForEquipment = false)
     {
         RequireFrameworkThread();
 
@@ -74,6 +74,14 @@ internal sealed unsafe class DadClassJobGearsetGateway(IFramework framework) : I
 
         try
         {
+            if (waitForEquipment)
+            {
+                var inventory = InventoryManager.Instance();
+                if (!IsSafePlayer() || Plugin.ObjectTable.LocalPlayer!.CurrentHp == 0 ||
+                    inventory == null || HasPendingEquipmentMoves(inventory))
+                    return DadClassJobEquipAttemptResult.RetryableFailure("Waiting for equipment to settle before re-equipping Arcanist.");
+            }
+
             var module = RaptureGearsetModule.Instance();
             if (module == null)
                 return DadClassJobEquipAttemptResult.Rejected("RaptureGearsetModule is unavailable.");
