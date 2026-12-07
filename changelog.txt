@@ -1,3 +1,7 @@
+## 2026-12-07 - 2.1.0.30 - CN party prompts
+
+- **Fixed party confirmations on the CN client.** DAD recognizes the expected party invite, leave and disband prompts.
+
 ## 2026-12-07 - 2.1.0.29 - Schedule resume and Arcanist job preparation
 
 - **Added a saved run selector in Schedules.** Select **Resume from saved run** and pick a blocked or cancelled run by date, preset, entry, and repeat.

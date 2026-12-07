@@ -9,6 +9,17 @@ public sealed class DadLifecycleHardeningPromptPfTests
     private static readonly DateTime Now =
         new(2026, 8, 2, 5, 0, 0, DateTimeKind.Utc);
 
+    [Theory]
+    [InlineData(nameof(DadPromptOperationKind.PartyInvitationAcceptance), "确定要加入测试角色的小队吗？", "测试角色", true)]
+    [InlineData(nameof(DadPromptOperationKind.PartyInvitationAcceptance), "确定要加入其他角色的小队吗？", "测试角色", false)]
+    [InlineData(nameof(DadPromptOperationKind.PartyLeaveTeardown), "确定要离开小队吗？", null, true)]
+    [InlineData(nameof(DadPromptOperationKind.PartyLeaveTeardown), "确定要解散小队吗？", null, false)]
+    [InlineData(nameof(DadPromptOperationKind.PartyDisbandTeardown), "确定要解散小队吗？", null, true)]
+    [InlineData(nameof(DadPromptOperationKind.PartyDisbandTeardown), "确定要离开小队吗？", null, false)]
+    public void ChinesePromptsRequireTheExpectedOperation(string operation, string prompt,
+        string? subject, bool matches)
+        => Assert.Equal(matches, DadPromptOwnershipRules.IsOperationRelevantText(Enum.Parse<DadPromptOperationKind>(operation), prompt, subject));
+
     [Fact]
     public void PromptApprovalRequiresFreshReadyIdentityFrozenAttemptAndExactText()
     {

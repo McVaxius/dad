@@ -1490,9 +1490,7 @@ internal sealed unsafe class DadAlliancePartyFinderNativeGateway :
     }
 
     private static bool ContainsLeaveLanguage(string text)
-        => text.Contains("leave", StringComparison.OrdinalIgnoreCase) &&
-           (text.Contains("party", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("alliance", StringComparison.OrdinalIgnoreCase));
+        => DadPromptOwnershipRules.IsOperationRelevantText(DadPromptOperationKind.ParticipantPartyDeparture, text);
 
     private sealed class LookingForGroupDiagnosticCaptureContext
     {

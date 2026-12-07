@@ -118,18 +118,26 @@ internal static class DadPromptOwnershipRules
                        prompt.Contains("alliance", StringComparison.OrdinalIgnoreCase);
         var subjectMatches = string.IsNullOrWhiteSpace(expectedSubject) ||
                              prompt.Contains(expectedSubject.Trim(), StringComparison.Ordinal);
+        const string cnJoinPrefix = "确定要加入";
+        const string cnJoinSuffix = "的小队吗？";
+        // CN Addon rows 120, 122 and 123 are the native join, leave and disband prompts.
+        var cnJoin = prompt.Length > cnJoinPrefix.Length + cnJoinSuffix.Length
+            && prompt.StartsWith(cnJoinPrefix, StringComparison.Ordinal)
+            && prompt.EndsWith(cnJoinSuffix, StringComparison.Ordinal)
+            && (string.IsNullOrWhiteSpace(expectedSubject)
+                || prompt == cnJoinPrefix + expectedSubject.Trim() + cnJoinSuffix);
         return operation switch
         {
             DadPromptOperationKind.AlliancePartyFinderJoin or
                 DadPromptOperationKind.PartyInvitationAcceptance =>
-                hasParty && subjectMatches &&
+                cnJoin || hasParty && subjectMatches &&
                 (prompt.Contains("join", StringComparison.OrdinalIgnoreCase) ||
                  prompt.Contains("accept", StringComparison.OrdinalIgnoreCase)),
             DadPromptOperationKind.ParticipantPartyDeparture or
                 DadPromptOperationKind.PartyLeaveTeardown =>
-                hasParty && prompt.Contains("leave", StringComparison.OrdinalIgnoreCase),
+                prompt == "确定要离开小队吗？" || hasParty && prompt.Contains("leave", StringComparison.OrdinalIgnoreCase),
             DadPromptOperationKind.PartyDisbandTeardown =>
-                hasParty &&
+                prompt == "确定要解散小队吗？" || hasParty &&
                 (prompt.Contains("disband", StringComparison.OrdinalIgnoreCase) ||
                  prompt.Contains("break", StringComparison.OrdinalIgnoreCase)),
             DadPromptOperationKind.AllianceRecruitmentCleanup =>
