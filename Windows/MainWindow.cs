@@ -2306,7 +2306,8 @@ public sealed partial class MainWindow : Window, IDisposable
             schedule,
             activeRun,
             recentResults,
-            schedulerHistory);
+            schedulerHistory,
+            generatedAtUtc);
         var openRetryFailedEntryPopup = false;
         if (!ImGui.BeginTable(
                 "dad-schedule-workspace",
@@ -2428,7 +2429,8 @@ public sealed partial class MainWindow : Window, IDisposable
                 groups,
                 activeRun,
                 activeScheduleLocked,
-                skipBadges);
+                skipBadges,
+                generatedAtUtc);
             DadUi.EndCard(flat: true);
         }
 
@@ -2770,7 +2772,8 @@ public sealed partial class MainWindow : Window, IDisposable
         IReadOnlyList<DadPlannerGroup> groups,
         DadScheduleRunState activeRun,
         bool activeScheduleLocked,
-        DadScheduleSkipBadgeProjectionResult skipBadges)
+        DadScheduleSkipBadgeProjectionResult skipBadges,
+        DateTime nowUtc)
     {
         var groupsById = groups.ToLookup(static group => group.GroupId, StringComparer.OrdinalIgnoreCase);
         var duplicateNames = groups
@@ -2835,6 +2838,11 @@ public sealed partial class MainWindow : Window, IDisposable
         UiGui.TableHeadersRow();
 
         DadCharacterPool? levelSeekPool = null;
+        ILookup<string, ulong>? dailyRewardRoster = null;
+        var dailyWindow = DadScheduleRules.GetDailyResetBoundaryUtc(nowUtc);
+        var rewardReceipts = plugin.Configuration.DailyRouletteCompletions?
+            .Where(receipt => receipt?.ResetBoundaryUtc == dailyWindow).ToArray() ?? [];
+        const string completedLabel = "Already Completed";
         for (var index = 0; index < schedule.Entries.Count; index++)
         {
             var entry = schedule.Entries[index];
@@ -2844,9 +2852,10 @@ public sealed partial class MainWindow : Window, IDisposable
             ImGui.TableNextColumn();
             UiGui.TextUnformatted((index + 1).ToString(UiText.Current.Culture));
 
+            var rowVisible = ImGui.IsItemVisible();
             var levelSeekDisplay = activeScheduleLocked
                 ? DadLevelSeekDisplayState.None
-                : plugin.BuildScheduleLevelSeekDisplay(group, ImGui.IsItemVisible(), ref levelSeekPool);
+                : plugin.BuildScheduleLevelSeekDisplay(group, rowVisible, ref levelSeekPool);
             if (levelSeekDisplay.IsSkipIndicated)
             {
                 ImGui.TableSetBgColor(
@@ -2855,6 +2864,25 @@ public sealed partial class MainWindow : Window, IDisposable
             }
             if (executing)
                 ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg1, ImGui.GetColorU32(DadUi.WithAlpha(DadUi.Accent, 0.22f)));
+            var alreadyCompleted = false;
+            if (rowVisible && rewardReceipts.Length > 0 && group?.ActivityMode == DadPlannerActivityMode.DailyRoulette)
+            {
+                var roulette = plugin.PresetProviderService.ResolvePlannerRouletteTarget(group.RouletteTarget);
+                if (roulette.IsAvailable)
+                {
+                    dailyRewardRoster ??= plugin.RosterCatalogService.GetUiSnapshot().Catalog.Characters.ToLookup(
+                        static character => DadRosterIdentity.BuildKey(character.AccountKey, character.CharacterKey, 0),
+                        static character => character.ContentId, StringComparer.OrdinalIgnoreCase);
+                    alreadyCompleted = DadScheduleSkipBadgeProjection.HasCompletedDailyReward(
+                        group, roulette.Target, dailyRewardRoster, rewardReceipts, nowUtc);
+                }
+            }
+            skipBadges.Badges.TryGetValue(entry.EntryId, out var skipBadge);
+            var badgeWidth = 0f;
+            if (skipBadge != null)
+                badgeWidth += DadUi.BadgeWidth(skipBadge.Label) * MaterialTheme.Metrics.Scale + ImGui.GetStyle().ItemSpacing.X;
+            if (alreadyCompleted)
+                badgeWidth += DadUi.BadgeWidth(completedLabel) * MaterialTheme.Metrics.Scale + ImGui.GetStyle().ItemSpacing.X;
             ImGui.TableNextColumn();
             var entryGroupId = entry.GroupId;
             ImGui.BeginDisabled(activeScheduleLocked);
@@ -2866,13 +2894,16 @@ public sealed partial class MainWindow : Window, IDisposable
             }
             if (levelSeekDisplay.IsSkipIndicated)
                 ImGui.PushStyleColor(ImGuiCol.Text, DadUi.Warning);
-            var presetChanged = DrawSchedulePresetCombo(
-                $"##schedule-entry-preset-{entry.EntryId}",
-                ref entryGroupId,
-                group,
-                groups,
-                duplicateNames,
-                entry.EntryId);
+            bool presetChanged;
+            using (UiGui.PushCellFields())
+                presetChanged = DrawSchedulePresetCombo(
+                    $"##schedule-entry-preset-{entry.EntryId}",
+                    ref entryGroupId,
+                    group,
+                    groups,
+                    duplicateNames,
+                    entry.EntryId,
+                    badgeWidth);
             if (levelSeekDisplay.IsSkipIndicated)
                 ImGui.PopStyleColor();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled) &&
@@ -2892,14 +2923,22 @@ public sealed partial class MainWindow : Window, IDisposable
                 }
             }
             ImGui.EndDisabled();
-            if (executing)
-                DadUi.Badge("Running now", DadUiTone.Accent);
-            if (skipBadges.Badges.TryGetValue(entry.EntryId, out var skipBadge))
+            if (skipBadge != null)
             {
-                DadUi.Badge(skipBadge.Label, DadUiTone.Warning);
+                ImGui.SameLine();
+                DadUi.Badge(skipBadge.Label, DadUiTone.Warning, stayInline: true);
                 if (ImGui.IsItemHovered() && !string.IsNullOrWhiteSpace(skipBadge.Tooltip))
                     UiGui.SetTooltip(skipBadge.Tooltip);
             }
+            if (alreadyCompleted)
+            {
+                ImGui.SameLine();
+                DadUi.Badge(completedLabel, DadUiTone.Success, stayInline: true);
+                if (ImGui.IsItemHovered())
+                    UiGui.SetTooltip("Saved receipts show that every checked character already received this roulette’s reward in the current daily window.");
+            }
+            if (executing)
+                DadUi.Badge("Running now", DadUiTone.Accent);
 
             ImGui.TableNextColumn();
             var repeat = entry.RepeatCount;
@@ -2954,14 +2993,15 @@ public sealed partial class MainWindow : Window, IDisposable
         DadPlannerGroup? selectedGroup,
         IReadOnlyList<DadPlannerGroup> groups,
         IReadOnlySet<string> duplicateNames,
-        string idSuffix)
+        string idSuffix,
+        float reservedWidth = 0)
     {
         var currentGroupId = groupId;
         var preview = selectedGroup == null
             ? "(missing)"
             : FormatPlannerGroupChoice(selectedGroup.DisplayName, selectedGroup.GroupId, duplicateNames);
         var changed = false;
-        ImGui.SetNextItemWidth(MathF.Min(360f, ImGui.GetContentRegionAvail().X));
+        ImGui.SetNextItemWidth(MathF.Min(360f, MathF.Max(ImGui.GetFrameHeight(), ImGui.GetContentRegionAvail().X - reservedWidth)));
         if (!UiGui.BeginCombo($"{label}##dad-schedule-preset-{idSuffix}", preview))
             return false;
 

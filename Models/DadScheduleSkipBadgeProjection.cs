@@ -22,7 +22,8 @@ internal static class DadScheduleSkipBadgeProjection
         DadScheduleDefinition? schedule,
         DadScheduleRunState? activeRun,
         IEnumerable<DadScheduleRunResult>? scheduleHistory,
-        IEnumerable<DadScheduledCrewJobResult>? schedulerHistory)
+        IEnumerable<DadScheduledCrewJobResult>? schedulerHistory,
+        DateTime nowUtc)
     {
         var scheduleId = schedule?.ScheduleId?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(scheduleId))
@@ -91,12 +92,19 @@ internal static class DadScheduleSkipBadgeProjection
             .Where(static entry => entry != null && !string.IsNullOrWhiteSpace(entry.EntryId))
             .Select(static entry => entry.EntryId.Trim())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var dailyWindow = DadScheduleRules.GetDailyResetBoundaryUtc(nowUtc);
+        var label = activeRun is { IsActive: true, DryRun: false } &&
+                    string.Equals(activeRun.RunId?.Trim(), selectedRun.RunId, StringComparison.OrdinalIgnoreCase)
+            ? "Skipped this run"
+            : "Skipped last run";
         var badges = retainedDetails
-            .Where(result => entryIds.Contains(result.ScheduleEntryId.Trim()))
+            .Where(result => entryIds.Contains(result.ScheduleEntryId.Trim()) &&
+                (result.SkipKind != DadSchedulerSkipKind.DailyRouletteReward ||
+                 result.CompletedAtUtc >= dailyWindow && result.CompletedAtUtc <= nowUtc))
             .GroupBy(result => result.ScheduleEntryId.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
                 static group => group.Key,
-                static group =>
+                group =>
                 {
                     var ordered = group
                         .OrderBy(static result => result.ScheduleRepeatIteration)
@@ -111,7 +119,7 @@ internal static class DadScheduleSkipBadgeProjection
                     return new DadScheduleSkipBadge(
                         group.Key,
                         count,
-                        count == 1 ? "SKIPPED" : $"SKIPPED ×{count}",
+                        count == 1 ? label : $"{label} ×{count}",
                         string.Join(Environment.NewLine, summaries));
                 },
                 StringComparer.OrdinalIgnoreCase);
@@ -127,6 +135,37 @@ internal static class DadScheduleSkipBadgeProjection
             RetainedRowDetailCount = retainedDetails.Count,
             HistoryNotice = historyNotice,
         };
+    }
+
+    internal static bool HasCompletedDailyReward(
+        DadPlannerGroup group,
+        DadQueueTarget target,
+        ILookup<string, ulong> rosterContentIds,
+        IReadOnlyList<DadDailyRouletteCompletion> receipts,
+        DateTime nowUtc)
+    {
+        if (group.ActivityMode != DadPlannerActivityMode.DailyRoulette ||
+            group.IsTemplate || group.LevelingMode?.Enabled == true ||
+            target.Kind != DadQueueTargetKind.Roulette || receipts.Count == 0)
+            return false;
+
+        var slots = DadPlannerSlotRules.TakePrimarySlotsWithSubstitutes(group.Slots,
+            Services.DadDailyRoulettePlannerRules.RequiredPartySize);
+        // The viewer has no live assignment. Report completion only for a fixed crew.
+        if (slots.Count != Services.DadDailyRoulettePlannerRules.RequiredPartySize ||
+            slots.Any(static slot => slot.IsSubstitute))
+            return false;
+
+        var checkedSlots = slots.Where(static slot => slot.SkipIfDailyRouletteRewardReceived).ToList();
+        return checkedSlots.Count > 0 && checkedSlots.All(slot =>
+        {
+            if (slot.RequiredAccountKey.IsEmpty || slot.RequiredCharacterKey.IsEmpty)
+                return false;
+            var key = DadRosterIdentity.BuildKey(slot.RequiredAccountKey, slot.RequiredCharacterKey, 0);
+            var contentIds = rosterContentIds[key].Where(static id => id != 0).Distinct().Take(2).ToArray();
+            return contentIds.Length == 1 && DadDailyRouletteCompletionRules.HasCurrentProof(
+                receipts, slot.RequiredAccountKey, slot.RequiredCharacterKey, contentIds[0], target, nowUtc);
+        });
     }
 
     private static RunEvidence? SelectRun(

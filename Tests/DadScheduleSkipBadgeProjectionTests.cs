@@ -16,12 +16,12 @@ public sealed class DadScheduleSkipBadgeProjectionTests
             [
                 Skip("schedule-a", "run-old", "entry-old", 1, "old result", Utc(12)),
                 Skip("schedule-a", "run-active", "entry-active", 1, "active result", Utc(13)),
-            ]);
+            ], Utc(16));
 
         Assert.Equal("run-active", projection.SelectedRunId);
         var badge = Assert.Single(projection.Badges);
         Assert.Equal("entry-active", badge.Key);
-        Assert.Equal("SKIPPED", badge.Value.Label);
+        Assert.Equal("Skipped this run", badge.Value.Label);
         Assert.Equal("active result", badge.Value.Tooltip);
     }
 
@@ -42,7 +42,7 @@ public sealed class DadScheduleSkipBadgeProjectionTests
                 Skip("schedule-a", "run-dry", "entry-dry", 1, "terminal dry", Utc(15)),
                 Skip("schedule-a", "run-latest", "entry-latest", 1, "latest live", Utc(14)),
                 Skip("schedule-a", "run-old", "entry-old", 1, "older live", Utc(13)),
-            ]);
+            ], Utc(16));
 
         Assert.Equal("run-latest", projection.SelectedRunId);
         var badge = Assert.Single(projection.Badges);
@@ -64,7 +64,7 @@ public sealed class DadScheduleSkipBadgeProjectionTests
                 Skip("schedule-a", "run-a", "entry-b", 1, "wrong entry", Utc(12)),
                 Result("schedule-a", "run-a", "entry-a", 1, DadSchedulerPresetPhase.Completed, "not skipped", Utc(12)),
                 Skip("schedule-a", "run-a", "entry-a", 1, "exact", Utc(12)),
-            ]);
+            ], Utc(16));
 
         var badge = Assert.Single(projection.Badges).Value;
         Assert.Equal(1, badge.Count);
@@ -85,7 +85,7 @@ public sealed class DadScheduleSkipBadgeProjectionTests
             [
                 Skip("schedule-a", "run-original", "entry-before-retry", 1, "before retry", Utc(13)),
                 Skip("schedule-a", "run-retry", "entry-after-retry", 1, "after retry", Utc(14)),
-            ]);
+            ], Utc(16));
 
         Assert.Equal(2, projection.TotalSkipCount);
         Assert.Equal(2, projection.RetainedRowDetailCount);
@@ -105,11 +105,11 @@ public sealed class DadScheduleSkipBadgeProjectionTests
                 Skip("schedule-a", "run-a", "entry-a", 1, "repeat one", Utc(13)),
                 Skip("schedule-a", "run-a", "entry-a", 2, "repeat two", Utc(14)),
                 Skip("schedule-a", "run-a", "entry-a", 3, "repeat three", Utc(15)),
-            ]);
+            ], Utc(16));
 
         var badge = Assert.Single(projection.Badges).Value;
         Assert.Equal(3, badge.Count);
-        Assert.Equal("SKIPPED ×3", badge.Label);
+        Assert.Equal("Skipped last run ×3", badge.Label);
         Assert.Equal(
             string.Join(Environment.NewLine, "repeat one", "repeat two", "repeat three"),
             badge.Tooltip);
@@ -127,11 +127,11 @@ public sealed class DadScheduleSkipBadgeProjectionTests
             [
                 Skip("schedule-a", "run-a", "entry-a", 1, "older duplicate", Utc(14), jobId: "job-old"),
                 Skip("schedule-a", "run-a", "entry-a", 1, "newer duplicate", Utc(15), jobId: "job-new"),
-            ]);
+            ], Utc(16));
 
         var badge = Assert.Single(projection.Badges).Value;
         Assert.Equal(1, badge.Count);
-        Assert.Equal("SKIPPED", badge.Label);
+        Assert.Equal("Skipped last run", badge.Label);
         Assert.Equal("newer duplicate", badge.Tooltip);
         Assert.Equal(1, projection.RetainedRowDetailCount);
     }
@@ -147,7 +147,7 @@ public sealed class DadScheduleSkipBadgeProjectionTests
             [
                 Skip("schedule-a", "run-a", "entry-a", 1, "retained a", Utc(14)),
                 Skip("schedule-a", "run-a", "entry-b", 1, "retained b", Utc(15)),
-            ]);
+            ], Utc(16));
 
         Assert.Equal(4, projection.TotalSkipCount);
         Assert.Equal(2, projection.RetainedRowDetailCount);
@@ -155,6 +155,74 @@ public sealed class DadScheduleSkipBadgeProjectionTests
         Assert.Equal("4 skips total; 2 row details retained", projection.HistoryNotice);
         Assert.False(projection.Badges.ContainsKey("entry-c"));
         Assert.False(projection.Badges.ContainsKey("entry-d"));
+    }
+
+    [Fact]
+    public void DailyBadgesExpireAtTheCutoffEvenWhenTheRunContinues()
+    {
+        var schedule = Schedule("schedule", "daily", "level");
+        var run = ActiveRun("schedule", "run", skipped: 2);
+        var dailySkip = Skip("schedule", "run", "daily", 1, "reward received", Utc(14));
+        dailySkip.SkipKind = DadSchedulerSkipKind.DailyRouletteReward;
+        var levelSkip = Skip("schedule", "run", "level", 1, "level target met", Utc(14));
+        levelSkip.SkipKind = DadSchedulerSkipKind.LevelSeek;
+
+        var before = DadScheduleSkipBadgeProjection.Build(schedule, run, [], [dailySkip, levelSkip], Utc(15).AddTicks(-1));
+        var after = DadScheduleSkipBadgeProjection.Build(schedule, run, [], [dailySkip, levelSkip], Utc(15));
+
+        Assert.Contains("daily", before.Badges.Keys);
+        Assert.DoesNotContain("daily", after.Badges.Keys);
+        Assert.Contains("level", after.Badges.Keys);
+        Assert.Equal(2, after.TotalSkipCount);
+    }
+
+    [Fact]
+    public void AlreadyCompletedRequiresExactCurrentReceiptsForEveryCheckedCharacter()
+    {
+        var group = new DadPlannerGroup
+        {
+            ActivityMode = DadPlannerActivityMode.DailyRoulette,
+            Slots = Enumerable.Range(1, 4).Select(index => new DadPlannerGroupSlot
+            {
+                SlotId = $"Slot{index}",
+                RequiredAccountKey = new DadAccountKey($"account-{index}"),
+                RequiredCharacterKey = new DadCharacterKey($"character-{index}"),
+                SkipIfDailyRouletteRewardReceived = index <= 2,
+            }).ToList(),
+        };
+        var target = new DadQueueTarget { Kind = DadQueueTargetKind.Roulette, Key = "ContentRoulette:1", RouletteId = 1 };
+        var roster = group.Slots.Select((slot, index) => new DadRosterCharacter
+        {
+            AccountKey = slot.RequiredAccountKey,
+            CharacterKey = slot.RequiredCharacterKey,
+            ContentId = (ulong)(index + 1),
+        }).ToList();
+        var receipts = roster.Take(2).Select(character => new DadDailyRouletteCompletion
+        {
+            AccountKey = character.AccountKey,
+            CharacterKey = character.CharacterKey,
+            ContentId = character.ContentId,
+            RouletteId = target.RouletteId,
+            RouletteKey = target.Key,
+            EvidenceId = "test",
+            ResetBoundaryUtc = Utc(15).AddDays(-1),
+            ConfirmedAtUtc = Utc(14),
+            Proof = DadDailyRouletteProof.CompletedDuty,
+        }).ToList();
+
+        var rosterContentIds = roster.ToLookup(
+            character => DadRosterIdentity.BuildKey(character.AccountKey, character.CharacterKey, 0),
+            character => character.ContentId, StringComparer.OrdinalIgnoreCase);
+        bool ShowsCompleted(DateTime now) =>
+            DadScheduleSkipBadgeProjection.HasCompletedDailyReward(group, target, rosterContentIds, receipts, now);
+
+        Assert.True(ShowsCompleted(Utc(15).AddTicks(-1)));
+        Assert.False(ShowsCompleted(Utc(15)));
+        receipts[1].ContentId++;
+        Assert.False(ShowsCompleted(Utc(14)));
+        receipts[1].ContentId--;
+        group.Slots.Add(new DadPlannerGroupSlot { SlotId = "Slot2", IsSubstitute = true });
+        Assert.False(ShowsCompleted(Utc(14)));
     }
 
     private static DadScheduleDefinition Schedule(string scheduleId, params string[] entryIds)

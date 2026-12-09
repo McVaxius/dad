@@ -1,3 +1,8 @@
+## 2026-12-09 - 2.1.0.31 - Schedule reward badges
+
+- **Updated schedule row badges.** Skip badges appear beside the preset and expire for daily rewards when the next reward window begins.
+- **Added an Already Completed badge.** A green badge indicates that saved receipts cover every checked character for the current daily roulette window.
+
 ## 2026-12-07 - 2.1.0.30 - CN party prompts
 
 - **Fixed party confirmations on the CN client.** DAD recognizes the expected party invite, leave and disband prompts.

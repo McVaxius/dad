@@ -189,15 +189,16 @@ internal static class DadUi
         return clicked;
     }
 
-    public static void Badge(string text,DadUiTone tone=DadUiTone.Neutral)
-        => BadgeCore(text,tone,MaterialIcon.None);
+    public static void Badge(string text,DadUiTone tone=DadUiTone.Neutral,bool stayInline=false)
+        => BadgeCore(text,tone,MaterialIcon.None,stayInline);
     public static void IconBadge(string text,MaterialIcon icon,DadUiTone tone=DadUiTone.Neutral)
         => BadgeCore(text,tone,icon);
-    private static void BadgeCore(string text,DadUiTone tone,MaterialIcon icon)
+    private static void BadgeCore(string text,DadUiTone tone,MaterialIcon icon,bool stayInline=false)
     {
         var scale=MaterialTheme.Metrics.Scale;var translated=UiText.T(text);
         var color=ToneColor(tone);var fill=WithAlpha(color,.10f);var border=WithAlpha(color,.38f);
-        MaterialLayout.FitNextItemWidth(0,BadgeWidth(text)*MaterialTheme.Metrics.Scale);
+        if (!stayInline)
+            MaterialLayout.FitNextItemWidth(0,BadgeWidth(text)*MaterialTheme.Metrics.Scale);
         var textHeight=MaterialText.RequiresShaping(translated)?MaterialText.Measure(translated).Y:ImGui.GetTextLineHeight();
         MaterialStatus.Badge("",new MaterialControlAppearance(fill,color,border,4),new Vector2(BadgeWidth(text),Math.Max(28,(textHeight+8*scale)/scale)));
         var min=ImGui.GetItemRectMin();var max=ImGui.GetItemRectMax();
