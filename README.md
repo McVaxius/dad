@@ -913,9 +913,9 @@ ID to distinguish the running DLL from an older build. Review reports for person
 - `/dad mini` toggles a compact, manually opened status window. It renders cached authority, run, scheduler,
   slot, queue, worker-heartbeat, failure, and Stop-all acknowledgement state without polling peers from Draw.
 - `/dad quick` or `/dad qp` opens a session-only Coordinator panel for sending one registered, single-line slash
-  command to one or all currently connected Client DADs. It reuses the authenticated character-command route; every
-  Client receiver remains off until its existing **Allow authenticated Coordinator registered commands** option is
-  enabled; that opt-in governs both Quick Commands and configured character-load commands.
+  command to one or all currently connected Client DADs. The **Allow authenticated Coordinator registered commands**
+  setting defaults to on in new configurations. Saved choices are respected. The same setting governs Quick Commands,
+  configured character-load commands, and per-member final commands.
   There are no key hooks, chat injection, retries, saved commands, or command history.
 - The main activity banner, Status > Current Activity, and mini status project active scheduler work and active
   schedule/inter-entry work as `Running` when no DAD run is busy. This is display-only: runtime truth, authority,

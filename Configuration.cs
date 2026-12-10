@@ -120,10 +120,8 @@ public sealed class Configuration : IPluginConfiguration
     // Review L3: was a machine-specific hardcoded const in DadSchedulerService; now operator-configurable.
     public string ClientBootDirectory { get; set; } = @"Z:\!ff14clientboot";
 
-    // Review C2: secure-by-default gate for executing peer-supplied character-load commands over the
-    // transport. Off by default — a remote peer can no longer drive arbitrary slash commands unless the
-    // operator explicitly opts in. (Full HMAC envelope auth is tracked as follow-up work.)
-    public bool AllowRemoteCommandExecution { get; set; } = false;
+    // Allows authenticated Coordinator requests to run registered slash commands on this client.
+    public bool AllowRemoteCommandExecution { get; set; } = true;
 
     // Feature batch A (dadfeatures20260620b):
     // /dad advanced gate - when on, legacy/advanced options are shown.
