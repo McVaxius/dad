@@ -286,7 +286,7 @@ public sealed class DadPreDutyRepairGate
 {
     private bool innRepairObserved;
     public static readonly TimeSpan TruthGracePeriod = TimeSpan.FromSeconds(5);
-    public static readonly TimeSpan OverallTimeout = TimeSpan.FromSeconds(180);
+    public static readonly TimeSpan OverallTimeout = TimeSpan.FromSeconds(1200);
     public static readonly TimeSpan ExplicitFalseRetryInterval = TimeSpan.FromSeconds(30);
     public const int MaxInvocationAttempts = 3;
     public static readonly TimeSpan RecoverySettlePeriod = TimeSpan.FromSeconds(5);
@@ -341,8 +341,8 @@ public sealed class DadPreDutyRepairGate
         var requiresTravelCompletion = normalized.RequiresInnCompletion || normalized.RequiresCityRepairSchema;
         if (now - startedAtUtc >= OverallTimeout)
             return Fail((requiresTravelCompletion
-                ? "Pre-duty repair/inn utility did not finish with sufficient durability within the 180-second timeout."
-                : "Pre-duty repair did not prove sufficient durability within the 180-second timeout.") + FailureContext());
+                ? "Pre-duty repair/inn utility did not finish with sufficient durability within the 1200-second timeout."
+                : "Pre-duty repair did not prove sufficient durability within the 1200-second timeout.") + FailureContext());
 
         if (!durability.Readable)
         {

@@ -18,7 +18,7 @@ DAD does not implement a separate NPC catalog.
 
 For repair-then-inn and selected-city no-inn trips, sufficient durability alone does not release preparation while the observed or requested
 ADS repair utility is still running. DAD keeps polling until the utility is idle and durability is sufficient,
-within the existing overall 180-second limit; unavailable/unreadable status fails closed. Healthy gear without
+within the existing overall 1200-second limit; unavailable/unreadable status fails closed. Healthy gear without
 an active repair does not start an unnecessary inn trip. Legacy routes retain their durability-based behavior.
 This does not repair FrenRider's independent repair/exit lifecycle or establish live inn-route acceptance.
 
@@ -40,7 +40,7 @@ those observations do not authorize automatic recovery for an explicitly selecte
 For a proven failure DAD waits for readable Lifestream idle status, a stable logged-in world outside
 duties/queues/combat and closed travel/NPC menus, continuously observed for five seconds. DAD never closes
 foreign UI or cancels another tool's travel to force recovery. Settlement is capped at 30 seconds and the
-original overall 180-second preparation deadline is never refreshed. If durability is already sufficient
+original overall 1200-second preparation deadline is never refreshed. If durability is already sufficient
 after settlement, no second repair is sent; otherwise one recovery invocation is allowed. Its rejection,
 uncertainty or another proven failure ends preparation with the ADS cause instead of starting a retry loop.
 Reset/cancellation discards pending recovery. Existing three explicit-false initial admission attempts remain

@@ -59,7 +59,7 @@ public sealed class DadLocalizationCatalogTests
                      "NPC, allowing inn fallback", "NPC repair, then enter inn", "Repair inn destination",
                      "Automatic (ADS)", "Ul'dah", "Gridania", "Limsa Lominsa", "Ishgard",
                      "The Crystarium", "Old Sharlayan", "Tuliyollal",
-                     "ADS owns the repair and return-to-inn route. DAD also waits for the ADS utility to finish before queueing, within the existing 180-second preparation timeout. All workers need an ADS version supporting this route.",
+                     "ADS owns the repair and return-to-inn route. DAD also waits for the ADS utility to finish before queueing, within the existing 1200-second preparation timeout. All workers need an ADS version supporting this route.",
                  })
             Assert.Contains(caption, labels.Keys);
     }

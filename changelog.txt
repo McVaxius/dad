@@ -2,6 +2,10 @@
 
 - **Enabled authenticated Coordinator commands by default on new configurations.** Existing saved choices are respected.
 
+## 2026-12-11 - 2.1.0.32 - Pre-duty repair timeout
+
+- **Increased the pre-duty repair timeout from 180 to 1,200 seconds.** This also covers repair routes that return to an inn.
+
 ## 2026-12-09 - 2.1.0.31 - Schedule reward badges
 
 - **Updated schedule row badges.** Skip badges appear beside the preset and expire for daily rewards when the next reward window begins.

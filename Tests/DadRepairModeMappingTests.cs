@@ -109,10 +109,10 @@ public sealed class DadRepairModeMappingTests
             new(), DadEquippedDurabilityObservation.ReadableAt(100), running, Now).Action);
         Assert.Equal(0, gate.InvocationCount);
         Assert.Equal(DadPreDutyRepairAction.Reject, gate.Evaluate(InnPolicy(), DadModuleId.DailyMsq,
-            new(), DadEquippedDurabilityObservation.ReadableAt(100), running, Now.AddSeconds(180)).Action);
+            new(), DadEquippedDurabilityObservation.ReadableAt(100), running, Now.AddSeconds(1200)).Action);
         // A new run/gate never inherits the previous return-to-inn wait.
         Assert.Equal(DadPreDutyRepairAction.Ready, new DadPreDutyRepairGate().Evaluate(InnPolicy(), DadModuleId.DailyMsq,
-            new(), DadEquippedDurabilityObservation.ReadableAt(100), DadAdsRepairObservation.Idle(), Now.AddSeconds(181)).Action);
+            new(), DadEquippedDurabilityObservation.ReadableAt(100), DadAdsRepairObservation.Idle(), Now.AddSeconds(1201)).Action);
     }
 
     [Theory]

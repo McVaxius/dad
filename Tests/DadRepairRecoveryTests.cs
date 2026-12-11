@@ -152,12 +152,12 @@ public sealed class DadRepairRecoveryTests
     [Fact]
     public void RetryDoesNotRefreshOriginalOverallDeadline()
     {
-        var gate = Started(); Tick(gate, 170, Failure(170));
-        for (var second = 171; second <= 176; second++) Tick(gate, second, Failure(170), Safe);
-        gate.RecordInvocationResult(new(DadAdsRepairInvocationOutcome.Accepted, "retry"), Now.AddSeconds(176));
-        var rejected = Tick(gate, 180, Running);
+        var gate = Started(); Tick(gate, 1190, Failure(1190));
+        for (var second = 1191; second <= 1196; second++) Tick(gate, second, Failure(1190), Safe);
+        gate.RecordInvocationResult(new(DadAdsRepairInvocationOutcome.Accepted, "retry"), Now.AddSeconds(1196));
+        var rejected = Tick(gate, 1200, Running);
         Assert.Equal(DadPreDutyRepairAction.Reject, rejected.Action);
-        Assert.Contains("180-second", rejected.Summary);
+        Assert.Contains("1200-second", rejected.Summary);
         Assert.Contains("Unowned NPC UI", rejected.Summary);
     }
 

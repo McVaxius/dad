@@ -254,7 +254,7 @@ public sealed class ConfigWindow : Window, IDisposable
                 configuration.Save();
             }
             UiGui.TextWrapped(repairPolicy.RequiresInnCompletion
-                ? "ADS owns the repair and return-to-inn route. DAD also waits for the ADS utility to finish before queueing, within the existing 180-second preparation timeout."
+                ? "ADS owns the repair and return-to-inn route. DAD also waits for the ADS utility to finish before queueing, within the existing 1200-second preparation timeout."
                 : "ADS repairs in the selected city without entering an inn. Automatic keeps ADS's normal city selection.");
             UiGui.TextWrapped("ADS checks destination access and uses an eligible starter-city fallback when needed. All workers need an ADS version supporting the selected route.");
         }

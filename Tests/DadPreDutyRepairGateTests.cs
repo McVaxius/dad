@@ -235,7 +235,7 @@ public sealed class DadPreDutyRepairGateTests
         Assert.Equal(DadPreDutyRepairAction.Wait, gate.Evaluate(
             policy, DadModuleId.PremadeDuty, new DadRunRequest(), durability, busy, Now).Action);
         Assert.Equal(DadPreDutyRepairAction.Reject, gate.Evaluate(
-            policy, DadModuleId.PremadeDuty, new DadRunRequest(), durability, busy, Now.AddSeconds(180)).Action);
+            policy, DadModuleId.PremadeDuty, new DadRunRequest(), durability, busy, Now.AddSeconds(1200)).Action);
     }
 
     private static DadPreDutyRepairPolicy EnabledPolicy()
