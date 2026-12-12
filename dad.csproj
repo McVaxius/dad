@@ -6,9 +6,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>2.1.0.32</Version>
-    <FileVersion>2.1.0.32</FileVersion>
-    <AssemblyVersion>2.1.0.32</AssemblyVersion>
+    <Version>2.1.0.33</Version>
+    <FileVersion>2.1.0.33</FileVersion>
+    <AssemblyVersion>2.1.0.33</AssemblyVersion>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <IsPackable>false</IsPackable>

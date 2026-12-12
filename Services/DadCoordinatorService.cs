@@ -2356,9 +2356,10 @@ public sealed partial class DadCoordinatorService
             activeParticipants);
         var failures = new List<string>();
         var pending = new List<string>();
-        if (!DadShoppingAssociationRules.TryValidateFrozenParticipants(
+        if (activePlan.Request.ShoppingAssociations.Count > 0 &&
+            !DadShoppingAssociationRules.TryValidateFrozenParticipants(
                 activePlan.Request.ShoppingAssociations,
-                activeParticipants,
+                GetLanWorkerParticipants(),
                 out var shoppingBlocker))
         {
             ScopeFinalizationToAcknowledgedWorkers(barrierRequired);
@@ -4988,7 +4989,7 @@ public sealed partial class DadCoordinatorService
             if (status == DadRunStatus.Completed)
             {
                 var shopping = workerStatuses.Values.SelectMany(value => value.ShoppingResults).ToList();
-                if (!DadCompletionActionRunner.CaptureRound(configuration, activePlan.Request, activeParticipants, shopping))
+                if (!DadCompletionActionRunner.CaptureRound(configuration, activePlan.Request, GetLanWorkerParticipants(), shopping))
                 {
                     DadCompletionActionRunner.CancelRound(configuration, roundId);
                     status = DadRunStatus.PartialFailure; failureReason = summary = "Round completion snapshot could not be persisted; no final actions dispatched.";

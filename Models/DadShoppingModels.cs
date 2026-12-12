@@ -337,20 +337,12 @@ public static class DadShoppingAssociationRules
             return false;
         foreach (var association in normalized)
         {
-            var matches = participants.Where(participant =>
-                    string.Equals(participant.AssignedSlotId, association.ShopperSlotId, StringComparison.OrdinalIgnoreCase) &&
-                    string.IsNullOrWhiteSpace(participant.RegisteredIslandId) &&
-                    DadRosterIdentity.SameAccount(participant.ManagedAccountKey, association.ShopperAccountKey) &&
-                    string.Equals(
-                        participant.ActiveCharacterKey.Value,
-                        association.ShopperCharacterKey.Value,
-                        StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            if (matches.Count != 1)
+            var matches = participants.Count(participant => MatchesLocalShopper(association, participant));
+            if (matches != 1)
             {
                 return Fail(
-                    $"{association.OwnerKind} shopping association '{association.OwnerName}' requires one exact local/LAN shopper " +
-                    $"at {association.ShopperSlotId}; found {matches.Count}. Registered Dad-island participants are never shoppers.",
+                    $"{association.OwnerKind} member assignment '{association.OwnerName}' requires one exact local/LAN recipient " +
+                    $"at {association.ShopperSlotId}; found {matches}.",
                     out blocker);
             }
         }
@@ -478,7 +470,8 @@ public static class DadShoppingAssociationRules
     public static bool MatchesLocalShopper(
         DadShoppingRunAssociation association,
         DadParticipantSnapshot participant)
-        => string.IsNullOrWhiteSpace(participant.RegisteredIslandId) &&
+        // A command-only assignment can belong to a LAN worker with AutoParty registration.
+        => (association.PresetId.Length == 0 || string.IsNullOrWhiteSpace(participant.RegisteredIslandId)) &&
            string.Equals(participant.AssignedSlotId, association.ShopperSlotId, StringComparison.OrdinalIgnoreCase) &&
            DadRosterIdentity.SameAccount(participant.ManagedAccountKey, association.ShopperAccountKey) &&
            string.Equals(

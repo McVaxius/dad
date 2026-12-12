@@ -90,11 +90,6 @@ internal static class DadWorkerCommandValidationRules
         if (command.SchemaVersion < DadWorkerCommandSchemaRules.MemberRoundSchema &&
             DadWorkerCommandSchemaRules.RequiresMemberRoundSchema(command.Plan.Request.ShoppingAssociations))
             return Fail("Worker command schema 5 is required for per-member shopping and final round commands.", out blocker);
-        if (command.Plan.Request.ShoppingAssociations.Count > 0 &&
-            !string.IsNullOrWhiteSpace(localRuntime.RegisteredIslandId))
-        {
-            return Fail("Registered Dad-island workers cannot receive shopping worker payloads.", out blocker);
-        }
         if (!DadShoppingAssociationRules.TryValidateSingleShopper(
                 command.Plan.Request.ShoppingAssociations,
                 out blocker))

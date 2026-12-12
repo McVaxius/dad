@@ -233,6 +233,38 @@ public sealed class DadWorkerCommandValidationRulesTests
         Assert.Equal(3, DadWorkerCommandSchemaRules.ResolveEmissionSchema(null, command.Plan.Request.ShoppingAssociations));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LanCoordinatorWithOldAutoPartyRegistrationAcceptsFinalCommandAssignments(bool commandForCoordinator)
+    {
+        var command = BuildCommand();
+        command.Role = DadWorkerExecutionRole.QueueLeader;
+        command.SchemaVersion = DadWorkerCommandSchemaRules.MemberRoundSchema;
+        var coordinator = command.Participants[0];
+        var member = command.Participants[1];
+        coordinator.IsLocalClient = true;
+        coordinator.RegisteredIslandId = "old-island";
+        member.IsLocalClient = false;
+        var recipient = commandForCoordinator ? coordinator : member;
+        var association = new DadShoppingRunAssociation
+        {
+            OwnerId = "fixture-plan",
+            OwnerKind = DadShoppingAssociationOwnerKind.Plan,
+            AssociationId = "11111111111111111111111111111111",
+            ShopperSlotId = recipient.AssignedSlotId,
+            ShopperAccountKey = recipient.ManagedAccountKey,
+            ShopperCharacterKey = recipient.ActiveCharacterKey,
+            CustomCommand = "/fixture",
+        };
+        command.Plan.Request.ShoppingAssociations = [association];
+
+        Assert.True(DadWorkerCommandValidationRules.TryValidateMutationIdentity(command, coordinator, out _, out var blocker), blocker);
+        Assert.True(DadWorkerCommandValidationRules.TryValidate(command, coordinator, out var localAssignment, out blocker), blocker);
+        Assert.Equal(commandForCoordinator, DadShoppingAssociationRules.MatchesLocalShopper(association, localAssignment));
+        Assert.Single(command.Participants, participant => DadShoppingAssociationRules.MatchesLocalShopper(association, participant));
+    }
+
     [Fact]
     public void WorkerExecutionStateValuesRemainCompatibleAndAppendPreparationStates()
     {
