@@ -454,6 +454,15 @@ public sealed class DadWorkerExecutionService
         return removed.Count > 0;
     }
 
+    internal bool HasOwnedWork
+    {
+        get
+        {
+            lock (stateLock)
+                return activeCommand != null || !pendingCommands.IsEmpty;
+        }
+    }
+
     public DadWorkerExecutionStatus GetStatus()
     {
         lock (stateLock)

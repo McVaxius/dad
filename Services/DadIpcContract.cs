@@ -11,6 +11,7 @@ internal static class DadIpcContract
 
     public const string IsReady = $"{Prefix}.IsReady";
     public const string GetStatus = $"{Prefix}.GetStatus";
+    public const string GetTaskStatusJson = $"{Prefix}.GetTaskStatusJson";
     public const string GetLeaderStatus = $"{Prefix}.GetLeaderStatus";
     public const string GetParticipantStatusSnapshot = $"{Prefix}.GetParticipantStatusSnapshot";
     public const string GetLanPartyPresets = $"{Prefix}.GetLanPartyPresets";

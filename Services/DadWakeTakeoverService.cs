@@ -303,6 +303,17 @@ public sealed class DadWakeTakeoverService : IDisposable
         }
     }
 
+    internal bool HasOwnedWork
+    {
+        get
+        {
+            lock (gate)
+                return operations.Values.Any(static operation =>
+                    !IsTerminal(operation.Phase) || operation.CleanupPending ||
+                    operation.RestorationRequested || RequiresRestoration(operation));
+        }
+    }
+
     public DadWakeTakeoverResultDto? GetActiveStatus()
     {
         lock (gate)

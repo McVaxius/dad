@@ -1204,3 +1204,9 @@ Use **Copy / ZIP Dalamud log** in Settings > About & Support to create a local Z
 When XA Slave is loaded, **Open XA Slave log tools** opens its **Utility > XA Mods** panel, which contains Dalamud Log Cleaner. The existing **Copy / ZIP Dalamud log** action remains separate. Opening the panel does not run cleanup or change XA Slave settings.
 
 Compact mode defaults on. Main Compact and Transparency controls start hidden; Appearance settings keeps density, transparency and independent main-control visibility choices. A one-time migration preserves unrelated settings, and later loads retain your choices.
+
+### XA Slave task status
+
+Call `dad.GetTaskStatusJson` as a no-argument `string` IPC. Example response: `{"version":"2.1.0.35","tasking":true}`.
+
+`tasking` covers this client's active coordinator run, scheduled presets and schedules, crew formation or disband, accepted worker assignments, owned wake and relog work, and pending completion actions. It stays true during an owned relog. An idle client and a preset awaiting its scheduled start report false. `version` is the loaded plugin assembly version.

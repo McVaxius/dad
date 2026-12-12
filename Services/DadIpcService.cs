@@ -7,6 +7,7 @@ namespace dad.Services;
 
 public sealed class DadIpcService : IDisposable
 {
+    private static readonly string PluginVersion = typeof(Plugin).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
     private readonly List<Action> disposeActions = [];
     private readonly ICallGateProvider<string, object> runStatusChangedProvider;
     private readonly DadCoordinatorService coordinatorService;
@@ -38,6 +39,8 @@ public sealed class DadIpcService : IDisposable
         Register(pluginInterface, DadIpcContract.Version, () => DadIpcContract.ApiVersion); // Review M17
         Register(pluginInterface, DadIpcContract.IsReady, () => coordinatorService.IsReady);
         Register(pluginInterface, DadIpcContract.GetStatus, () => DadIpcJson.Serialize(coordinatorService.GetLocalResult()));
+        Register(pluginInterface, DadIpcContract.GetTaskStatusJson,
+            () => DadIpcJson.Serialize(new { version = PluginVersion, tasking = this.plugin.IsTasking }));
         Register(pluginInterface, DadIpcContract.GetLeaderStatus, () => DadIpcJson.Serialize(coordinatorService.GetAuthorityAwareResult()));
         Register(pluginInterface, DadIpcContract.GetParticipantStatusSnapshot, () => DadIpcJson.Serialize(
             presenceService.BuildStatusSnapshot(

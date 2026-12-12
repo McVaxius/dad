@@ -4528,6 +4528,11 @@ public sealed partial class Plugin : IDalamudPlugin
                !TransportService.CurrentTransport.AuthorityWorkerSessionId.IsEmpty;
     }
 
+    internal bool IsTasking
+        => RunCoordinatorService.IsBusy || SchedulerService.HasActiveTask || standaloneCrewDisbandActive ||
+           WorkerExecutionService.HasOwnedWork || WakeTakeoverService.HasOwnedWork ||
+           DadCompletionActionRunner.HasPendingWork;
+
     public DadVisibleRunState GetVisibleRunState(bool forceAuthorityRefresh = false)
     {
         LogAuthorityTransportChanges();

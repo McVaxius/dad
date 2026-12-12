@@ -236,6 +236,9 @@ public sealed partial class DadSchedulerService
     private bool IsSchedulerActive
         => levelingOperation != null || currentState.IsActive || IsCrewFormationActive;
 
+    internal bool HasActiveTask
+        => IsSchedulerActive || configuration.ActiveScheduleRun?.IsActive == true || HasPendingCleanup;
+
     internal bool IsCrewFormationActive => crewFormation?.Status.IsActive == true;
 
     internal bool HasActiveRegisteredIslandWork
