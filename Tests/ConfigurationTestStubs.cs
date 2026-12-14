@@ -11,6 +11,8 @@ namespace dad
     internal static class Plugin
     {
         public static TestPluginInterface PluginInterface { get; } = new();
+
+        internal static string? ReadNativePartyPrompt(uint row) => null;
     }
 
     internal sealed class TestPluginInterface

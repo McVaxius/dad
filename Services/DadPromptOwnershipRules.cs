@@ -108,7 +108,8 @@ internal static class DadPromptOwnershipRules
     public static bool IsOperationRelevantText(
         DadPromptOperationKind operation,
         string? text,
-        string? expectedSubject = null)
+        string? expectedSubject = null,
+        Func<uint, string?>? readNativePrompt = null)
     {
         var prompt = text?.Trim() ?? string.Empty;
         if (prompt.Length == 0)
@@ -120,26 +121,29 @@ internal static class DadPromptOwnershipRules
                              prompt.Contains(expectedSubject.Trim(), StringComparison.Ordinal);
         const string cnJoinPrefix = "确定要加入";
         const string cnJoinSuffix = "的小队吗？";
-        // CN Addon rows 120, 122 and 123 are the native join, leave and disband prompts.
         var cnJoin = prompt.Length > cnJoinPrefix.Length + cnJoinSuffix.Length
             && prompt.StartsWith(cnJoinPrefix, StringComparison.Ordinal)
             && prompt.EndsWith(cnJoinSuffix, StringComparison.Ordinal)
             && (string.IsNullOrWhiteSpace(expectedSubject)
                 || prompt == cnJoinPrefix + expectedSubject.Trim() + cnJoinSuffix);
+        readNativePrompt ??= Plugin.ReadNativePartyPrompt;
         return operation switch
         {
             DadPromptOperationKind.AlliancePartyFinderJoin or
                 DadPromptOperationKind.PartyInvitationAcceptance =>
                 cnJoin || hasParty && subjectMatches &&
                 (prompt.Contains("join", StringComparison.OrdinalIgnoreCase) ||
-                 prompt.Contains("accept", StringComparison.OrdinalIgnoreCase)),
+                 prompt.Contains("accept", StringComparison.OrdinalIgnoreCase)) ||
+                MatchesNativeJoin(prompt, expectedSubject, readNativePrompt(120)),
             DadPromptOperationKind.ParticipantPartyDeparture or
                 DadPromptOperationKind.PartyLeaveTeardown =>
-                prompt == "确定要离开小队吗？" || hasParty && prompt.Contains("leave", StringComparison.OrdinalIgnoreCase),
+                prompt == "确定要离开小队吗？" || hasParty && prompt.Contains("leave", StringComparison.OrdinalIgnoreCase) ||
+                prompt == readNativePrompt(122),
             DadPromptOperationKind.PartyDisbandTeardown =>
                 prompt == "确定要解散小队吗？" || hasParty &&
                 (prompt.Contains("disband", StringComparison.OrdinalIgnoreCase) ||
-                 prompt.Contains("break", StringComparison.OrdinalIgnoreCase)),
+                 prompt.Contains("break", StringComparison.OrdinalIgnoreCase)) ||
+                prompt == readNativePrompt(123),
             DadPromptOperationKind.AllianceRecruitmentCleanup =>
                 prompt.Contains("recruit", StringComparison.OrdinalIgnoreCase) &&
                 !prompt.Contains("disband", StringComparison.OrdinalIgnoreCase) &&
@@ -147,6 +151,24 @@ internal static class DadPromptOwnershipRules
                 !prompt.Contains("leave the alliance", StringComparison.OrdinalIgnoreCase),
             _ => false,
         };
+    }
+
+    private static bool MatchesNativeJoin(string prompt, string? expectedSubject, string? template)
+    {
+        const string subjectParameter = "<string(lstr1)>";
+        if (template == null)
+            return false;
+        var field = template.IndexOf(subjectParameter, StringComparison.Ordinal);
+        if (field < 0)
+            return false;
+        if (!string.IsNullOrWhiteSpace(expectedSubject))
+            return prompt == template.Replace(subjectParameter, expectedSubject.Trim(), StringComparison.Ordinal);
+
+        var prefix = template[..field];
+        var suffix = template[(field + subjectParameter.Length)..];
+        return prompt.Length > prefix.Length + suffix.Length &&
+               prompt.StartsWith(prefix, StringComparison.Ordinal) &&
+               prompt.EndsWith(suffix, StringComparison.Ordinal);
     }
 
     private static DadPromptApprovalDecision Reject(string summary)

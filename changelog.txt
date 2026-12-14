@@ -2,6 +2,10 @@
 
 - **Enabled authenticated Coordinator commands by default on new configurations.** Existing saved choices are respected.
 
+## 2026-12-14 - 2.1.0.36 - Localized party confirmations
+
+- **Fixed party invitation, leave and disband confirmations on translated clients.** DAD reads the expected prompts from the game, including on global clients using a Traditional Chinese text patch.
+
 ## 2026-12-12 - 2.1.0.35 - XA Slave task status
 
 - **Added a read-only task status IPC for XA Slave.** It reports the loaded DAD version and whether DAD owns active work, including relogs.

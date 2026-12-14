@@ -20,6 +20,17 @@ public sealed class DadLifecycleHardeningPromptPfTests
         string? subject, bool matches)
         => Assert.Equal(matches, DadPromptOwnershipRules.IsOperationRelevantText(Enum.Parse<DadPromptOperationKind>(operation), prompt, subject));
 
+    [Theory]
+    [InlineData(nameof(DadPromptOperationKind.PartyInvitationAcceptance), 120u, "確定要加入<string(lstr1)>的小隊嗎？", "確定要加入測試角色的小隊嗎？", "測試角色", true)]
+    [InlineData(nameof(DadPromptOperationKind.PartyInvitationAcceptance), 120u, "確定要加入<string(lstr1)>的小隊嗎？", "確定要加入其他角色的小隊嗎？", "測試角色", false)]
+    [InlineData(nameof(DadPromptOperationKind.PartyLeaveTeardown), 122u, "確定要離開小隊嗎？", "確定要離開小隊嗎？", null, true)]
+    [InlineData(nameof(DadPromptOperationKind.PartyLeaveTeardown), 122u, "確定要離開小隊嗎？", "確定要解散小隊嗎？", null, false)]
+    [InlineData(nameof(DadPromptOperationKind.PartyDisbandTeardown), 123u, "確定要解散小隊嗎？", "確定要解散小隊嗎？", null, true)]
+    public void NativePartyRowsRequireTheExpectedOperation(string operation, uint row, string template,
+        string prompt, string? subject, bool matches)
+        => Assert.Equal(matches, DadPromptOwnershipRules.IsOperationRelevantText(
+            Enum.Parse<DadPromptOperationKind>(operation), prompt, subject, id => id == row ? template : null));
+
     [Fact]
     public void PromptApprovalRequiresFreshReadyIdentityFrozenAttemptAndExactText()
     {

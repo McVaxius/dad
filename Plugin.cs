@@ -57,6 +57,9 @@ public sealed partial class Plugin : IDalamudPlugin
 
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
 
+    internal static string? ReadNativePartyPrompt(uint row)
+        => DataManager.GetExcelSheet<Lumina.Excel.Sheets.Addon>().GetRowOrDefault(row)?.Text.ToMacroString();
+
     private MaterialTextHost shapedText = null!;
     private DadFonts uiFonts = null!;
     private UiText uiText = null!;

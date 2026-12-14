@@ -18,5 +18,7 @@ internal static class Plugin
     public static IDutyState DutyState { get; set; } = null!;
     public static ICommandManager CommandManager { get; set; } = null!;
 
+    internal static string? ReadNativePartyPrompt(uint row) => null;
+
     private static Exception External(string name) => new InvalidOperationException($"Unexpected external request: {name}");
 }
