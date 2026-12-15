@@ -229,8 +229,6 @@ public readonly record struct DadAdsRepairInvocationResult(
     DadAdsRepairInvocationOutcome Outcome,
     string Summary);
 
-public readonly record struct DadRepairRetrySafetyObservation(bool Readable, bool Safe, string Summary);
-
 public static class DadAdsRepairStatusRules
 {
     public static DadAdsRepairObservation Parse(string json)
@@ -289,8 +287,6 @@ public sealed class DadPreDutyRepairGate
     public static readonly TimeSpan OverallTimeout = TimeSpan.FromSeconds(1200);
     public static readonly TimeSpan ExplicitFalseRetryInterval = TimeSpan.FromSeconds(30);
     public const int MaxInvocationAttempts = 3;
-    public static readonly TimeSpan RecoverySettlePeriod = TimeSpan.FromSeconds(5);
-    public static readonly TimeSpan RecoverySettleTimeout = TimeSpan.FromSeconds(30);
 
     private DateTime startedAtUtc = DateTime.MinValue;
     private DateTime adsUnreadableSinceUtc = DateTime.MinValue;
@@ -304,19 +300,13 @@ public sealed class DadPreDutyRepairGate
     private DateTime? baselineCompletionUtc;
     private DateTime? ownRepairObservedAtUtc;
     private bool ownRepairContradicted;
-    private bool recoveryPending;
     private bool recoveryRetryUsed;
-    private DateTime recoveryStartedUtc;
-    private DateTime recoveryFailureCompletedUtc;
-    private DateTime? recoverySafeSinceUtc;
-    private DateTime? lastRecoverySafetyUtc;
     private string lastRepairFailure = string.Empty;
 
     public int InvocationCount => invocationCount;
     public bool InvocationAccepted => invocationAccepted;
     public bool InvocationPending => invocationPending;
     public bool IsRepairInProgress => invocationPending || invocationAccepted;
-    public bool NeedsRecoverySafety => recoveryPending;
 
     public DadPreDutyRepairDecision Evaluate(
         DadPreDutyRepairPolicy? policy,
@@ -324,8 +314,7 @@ public sealed class DadPreDutyRepairGate
         DadRunRequest? request,
         DadEquippedDurabilityObservation durability,
         DadAdsRepairObservation ads,
-        DateTime nowUtc,
-        DadRepairRetrySafetyObservation retrySafety = default)
+        DateTime nowUtc)
     {
         var normalized = (policy ?? new DadPreDutyRepairPolicy()).Clone().Normalize();
         if (!DadPreDutyRepairRules.IsRequired(normalized, moduleId, request))
@@ -369,21 +358,23 @@ public sealed class DadPreDutyRepairGate
             }
             // ADS has no repair operation ID: require observed matching work and a new,
             // explicitly failed completion after our start. Idle alone is never replay proof.
-            if (!recoveryPending && !ads.UtilityRunning && ownRepairObservedAtUtc is { } observedAt && !ownRepairContradicted &&
+            if (!ads.UtilityRunning && ownRepairObservedAtUtc is { } observedAt && !ownRepairContradicted &&
                 ads.CompletedAtUtc is { } completed && completed >= invocationRequestedAtUtc && completed >= observedAt && completed <= now &&
                 (!baselineCompletionUtc.HasValue || completed > baselineCompletionUtc.Value) &&
                 !string.IsNullOrWhiteSpace(ads.LastFailure) && string.IsNullOrWhiteSpace(ads.LastSuccess) &&
                 string.Equals(ads.Summary, ads.LastFailure, StringComparison.Ordinal))
             {
                 lastRepairFailure = ads.LastFailure;
+                if (durabilityReady)
+                    return Ready($"Equipped durability is sufficient after ADS repair: {durability.MinimumConditionPercent}%.");
                 if (recoveryRetryUsed)
                     return Fail("ADS repair failed again after the single recovery attempt." + FailureContext());
-                recoveryPending = true;
-                recoveryStartedUtc = now;
-                recoveryFailureCompletedUtc = completed;
+                recoveryRetryUsed = true;
+                invocationAccepted = false;
+                return Invoke(normalized, ads, now);
             }
         }
-        if (durabilityReady && !waitForTravel && !recoveryPending)
+        if (durabilityReady && !waitForTravel)
         {
             return Ready(
                 $"Equipped durability is sufficient: {durability.MinimumConditionPercent}% is not below {normalized.ThresholdPercent}%.");
@@ -394,8 +385,6 @@ public sealed class DadPreDutyRepairGate
 
         if (!ads.Readable)
         {
-            recoverySafeSinceUtc = null;
-            lastRecoverySafetyUtc = null;
             if (adsUnreadableSinceUtc == DateTime.MinValue)
                 adsUnreadableSinceUtc = now;
             return now - adsUnreadableSinceUtc < TruthGracePeriod
@@ -404,8 +393,6 @@ public sealed class DadPreDutyRepairGate
         }
 
         adsUnreadableSinceUtc = DateTime.MinValue;
-        if (recoveryPending)
-            return EvaluateRecovery(normalized, durabilityReady, ads, retrySafety, now);
         if (durabilityReady)
         {
             return ads.UtilityRunning
@@ -444,37 +431,6 @@ public sealed class DadPreDutyRepairGate
                 ? $"Invoke the single ADS repair recovery attempt ('{policy.AdsMode}')." + FailureContext()
                 : $"Invoke ADS.StartRepair('{policy.AdsMode}') attempt {invocationCount + 1}/{MaxInvocationAttempts}.",
             policy.AdsMode);
-    }
-
-    private DadPreDutyRepairDecision EvaluateRecovery(DadPreDutyRepairPolicy policy, bool durabilityReady,
-        DadAdsRepairObservation ads, DadRepairRetrySafetyObservation safety, DateTime now)
-    {
-        if (now - recoveryStartedUtc >= RecoverySettleTimeout)
-            return Fail("ADS repair recovery could not prove safe travel/UI settlement within 30 seconds." + FailureContext());
-        if (!ads.UtilityRunning && (ads.CompletedAtUtc != recoveryFailureCompletedUtc ||
-            !string.Equals(ads.LastFailure, lastRepairFailure, StringComparison.Ordinal) ||
-            !string.IsNullOrWhiteSpace(ads.LastSuccess)))
-            return Fail("ADS completion changed during repair recovery; ownership is uncertain, no retry was sent." + FailureContext());
-        if (ads.UtilityRunning || !safety.Readable || !safety.Safe)
-        {
-            recoverySafeSinceUtc = null;
-            lastRecoverySafetyUtc = null;
-            return Wait($"ADS repair recovery is waiting for idle travel and closed UI. {safety.Summary}".Trim() + FailureContext());
-        }
-        if (!lastRecoverySafetyUtc.HasValue || now < lastRecoverySafetyUtc.Value ||
-            now - lastRecoverySafetyUtc.Value > TimeSpan.FromSeconds(2))
-            recoverySafeSinceUtc = now;
-        lastRecoverySafetyUtc = now;
-        recoverySafeSinceUtc ??= now;
-        if (now - recoverySafeSinceUtc.Value < RecoverySettlePeriod)
-            return Wait("ADS repair recovery requires five continuous seconds of safe travel/UI settlement." + FailureContext());
-        recoveryPending = false;
-        invocationAccepted = false;
-        ownRepairObservedAtUtc = null;
-        if (durabilityReady)
-            return Ready("Equipped durability is sufficient after safe repair recovery; no second repair is needed.");
-        recoveryRetryUsed = true;
-        return Invoke(policy, ads, now);
     }
 
     public void RecordInvocationResult(DadAdsRepairInvocationResult result, DateTime nowUtc)

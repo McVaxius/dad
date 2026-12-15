@@ -37,14 +37,7 @@ not authorize another repair. Older ADS status contracts retain conservative no-
 ADS versions that report only the generic repair-then-inn mode cannot prove a specific inn destination;
 those observations do not authorize automatic recovery for an explicitly selected inn.
 
-For a proven failure DAD waits for readable Lifestream idle status, a stable logged-in world outside
-duties/queues/combat and closed travel/NPC menus, continuously observed for five seconds. DAD never closes
-foreign UI or cancels another tool's travel to force recovery. Settlement is capped at 30 seconds and the
-original overall 1200-second preparation deadline is never refreshed. If durability is already sufficient
-after settlement, no second repair is sent; otherwise one recovery invocation is allowed. Its rejection,
-uncertainty or another proven failure ends preparation with the ADS cause instead of starting a retry loop.
-Reset/cancellation discards pending recovery. Existing three explicit-false initial admission attempts remain
-unchanged. This DAD recovery does not fix ADS's internal Lifestream/NPC phase overlap itself.
+When ADS reports a proven idle failure and durability is still low, DAD sends one more repair request immediately. ADS handles the NPC dialog and travel. DAD keeps the original 1200-second preparation deadline and its three initial attempts when ADS explicitly declines the request.
 
 ### Serial party invitations
 

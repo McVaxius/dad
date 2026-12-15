@@ -2,6 +2,10 @@
 
 - **Enabled authenticated Coordinator commands by default on new configurations.** Existing saved choices are respected.
 
+## 2026-12-15 - 2.1.0.37 - Pre-duty repair recovery
+
+- **Fixed schedules stopping after a failed NPC repair.** DAD asks ADS to retry once when the repair has ended and equipped gear still needs repair.
+
 ## 2026-12-14 - 2.1.0.36 - Localized party confirmations
 
 - **Fixed party invitation, leave and disband confirmations on translated clients.** DAD reads the expected prompts from the game, including on global clients using a Traditional Chinese text patch.

@@ -8,7 +8,6 @@ public sealed class DadPreDutyRepairRuntimeService
     private static readonly TimeSpan DurabilityPollInterval = TimeSpan.FromSeconds(1);
     private readonly Func<DadAdsRepairObservation> readAds;
     private readonly Func<string, DadAdsRepairInvocationResult> startRepair;
-    private readonly Func<DadRepairRetrySafetyObservation> readRetrySafety;
     private readonly IPluginLog log;
     private readonly Func<DadEquippedDurabilityObservation> readDurability;
     private DadPreDutyRepairGate gate = new();
@@ -21,20 +20,17 @@ public sealed class DadPreDutyRepairRuntimeService
         "Pre-duty repair is not active.");
 
     public DadPreDutyRepairRuntimeService(DadDutySupportAdsService adsService, IPluginLog log,
-        Func<DadEquippedDurabilityObservation>? readDurability = null,
-        Func<DadRepairRetrySafetyObservation>? readRetrySafety = null)
+        Func<DadEquippedDurabilityObservation>? readDurability = null)
         : this(readDurability ?? DadDutySupportAdsService.ReadEquippedDurability, adsService.InspectRepair,
-            adsService.StartRepair, readRetrySafety ?? (() => default), log)
+            adsService.StartRepair, log)
     {
     }
 
     internal DadPreDutyRepairRuntimeService(Func<DadEquippedDurabilityObservation> readDurability,
-        Func<DadAdsRepairObservation> readAds, Func<string, DadAdsRepairInvocationResult> startRepair,
-        Func<DadRepairRetrySafetyObservation> readRetrySafety, IPluginLog log)
+        Func<DadAdsRepairObservation> readAds, Func<string, DadAdsRepairInvocationResult> startRepair, IPluginLog log)
     {
         this.readAds = readAds;
         this.startRepair = startRepair;
-        this.readRetrySafety = readRetrySafety;
         this.log = log;
         this.readDurability = readDurability;
     }
@@ -70,10 +66,7 @@ public sealed class DadPreDutyRepairRuntimeService
                   (durability.MinimumConditionPercent < policy.ThresholdPercent || policy.RequiresInnCompletion || policy.RequiresCityRepairSchema || gate.IsRepairInProgress)
             ? readAds()
             : DadAdsRepairObservation.Absent("ADS repair truth was not needed for this durability observation.");
-        var retrySafety = gate.NeedsRecoverySafety ? readRetrySafety() : default;
-        var decision = gate.Evaluate(policy, moduleId, request, durability, ads, nowUtc, retrySafety);
-        if (gate.NeedsRecoverySafety && !string.Equals(lastDecision.Summary, decision.Summary, StringComparison.Ordinal))
-            log.Warning("[dad][ADS] Pre-duty repair recovery: {Summary}", decision.Summary);
+        var decision = gate.Evaluate(policy, moduleId, request, durability, ads, nowUtc);
         if (decision.Action == DadPreDutyRepairAction.InvokeAds)
         {
             var invocation = startRepair(decision.AdsMode);
@@ -85,7 +78,7 @@ public sealed class DadPreDutyRepairRuntimeService
                 invocation.Outcome,
                 gate.InvocationCount,
                 invocation.Summary);
-            decision = gate.Evaluate(policy, moduleId, request, durability, ads, nowUtc, retrySafety);
+            decision = gate.Evaluate(policy, moduleId, request, durability, ads, nowUtc);
         }
 
         lastDecision = decision;

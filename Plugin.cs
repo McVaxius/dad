@@ -421,8 +421,7 @@ public sealed partial class Plugin : IDalamudPlugin
         DutyQueueService = new DadDutyQueueService(ExternalPluginCapabilityService);
         DutySupportAdsService = new DadDutySupportAdsService(PluginInterface, Log);
         var shoppingService = new DadShoppingRuntimeService(DutySupportAdsService, PresenceService, Log);
-        var preDutyRepairService = new DadPreDutyRepairRuntimeService(DutySupportAdsService, Log,
-            readRetrySafety: () => DadDutySupportAdsService.ReadRepairRetrySafety(LifestreamIpcService.Inspect()));
+        var preDutyRepairService = new DadPreDutyRepairRuntimeService(DutySupportAdsService, Log);
         LocalDutyQueueService = new DadLocalDutyQueueService(Log, PresenceService.BuildLiveSafetySnapshot,
             PresenceService.BuildLiveQueueConfirmationSnapshot);
         NpcDutyQueueService = new DadNpcDutyQueueService(Log);

@@ -4,9 +4,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
 using dad.Models;
-using FFXIVClientStructs.FFXIV.Client.Enums;
 using FFXIVClientStructs.FFXIV.Client.Game;
-using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI;
 
 namespace dad.Services;
@@ -199,60 +197,6 @@ public sealed unsafe class DadDutySupportAdsService
                 DadAdsRepairInvocationOutcome.Uncertain,
                 ex.Message);
         }
-    }
-
-    public static DadRepairRetrySafetyObservation ReadRepairRetrySafety(DadLifestreamState travel)
-    {
-        if (!travel.Available || travel.IsBusy)
-            return new(travel.Available, false, travel.Available ? "Lifestream is still busy." : "Lifestream idle truth is unavailable.");
-        try
-        {
-            if (!Plugin.ClientState.IsLoggedIn || Plugin.ObjectTable.LocalPlayer == null || Plugin.PlayerState.ContentId == 0)
-                return new(true, false, "Waiting for a logged-in local character.");
-            ConditionFlag[] unsafeFlags = [ConditionFlag.BetweenAreas, ConditionFlag.BetweenAreas51,
-                ConditionFlag.BoundByDuty, ConditionFlag.BoundByDuty56, ConditionFlag.InDutyQueue,
-                ConditionFlag.WaitingForDuty, ConditionFlag.WaitingForDutyFinder, ConditionFlag.InCombat,
-                ConditionFlag.Casting, ConditionFlag.Occupied, ConditionFlag.Occupied30, ConditionFlag.Occupied33,
-                ConditionFlag.Occupied38, ConditionFlag.Occupied39, ConditionFlag.OccupiedInEvent,
-                ConditionFlag.OccupiedInQuestEvent, ConditionFlag.OccupiedInCutSceneEvent, ConditionFlag.WatchingCutscene,
-                ConditionFlag.TradeOpen, ConditionFlag.Unconscious];
-            foreach (var flag in unsafeFlags)
-                if (Plugin.Condition[flag]) return new(true, false, $"World is not settled ({flag}).");
-            var game = GameMain.Instance();
-            var finder = ContentsFinder.Instance();
-            var native = ReadRepairRetryNativeSettlement(Plugin.ClientState.TerritoryType,
-                game == null ? 0 : game->CurrentTerritoryTypeId,
-                finder == null ? null : finder->QueueInfo.QueueState);
-            if (!native.Safe) return native;
-            var manager = RaptureAtkUnitManager.Instance();
-            if (manager == null) return new(false, false, "Native UI state is unavailable.");
-            string[] menuNames = ["SelectString", "SelectIconString", "SelectYesno", "TelepotTown", "Talk",
-                "Repair", "Shop", "ShopExchangeCurrency", "ShopExchangeItem"];
-            foreach (var name in menuNames)
-            {
-                var addon = manager->GetAddonByName(name);
-                if (addon != null && addon->IsVisible)
-                    return new(true, false, $"Waiting for {name} to close; DAD will not close foreign UI.");
-            }
-            return new(true, true, "Lifestream idle, world stable and travel/NPC UI closed.");
-        }
-        catch (Exception ex)
-        {
-            return new(false, false, $"Repair recovery safety is unreadable: {ex.Message}");
-        }
-    }
-
-    internal static DadRepairRetrySafetyObservation ReadRepairRetryNativeSettlement(uint territoryType,
-        uint nativeTerritoryType, ContentsFinderQueueState? queueState)
-    {
-        if (territoryType == 0 || nativeTerritoryType == 0 || territoryType != nativeTerritoryType)
-            return new(false, false, "Native territory truth is unavailable or still changing.");
-        if (!queueState.HasValue || !Enum.IsDefined(queueState.Value))
-            return new(false, false, "Native Duty Finder queue truth is unavailable.");
-        if (queueState.Value is ContentsFinderQueueState.Pending or ContentsFinderQueueState.Queued or
-            ContentsFinderQueueState.Ready or ContentsFinderQueueState.Accepted)
-            return new(true, false, "Native Duty Finder queue activity has not settled.");
-        return new(true, true, "Native world and Duty Finder queue are settled.");
     }
 
     public DadAdsShoppingCatalogResult GetShopListPresets()

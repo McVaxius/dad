@@ -11,11 +11,10 @@ public sealed class DadRepairRecoveryTests
     private static readonly DadAdsRepairObservation Running = DadAdsRepairObservation.Running(true, "NPC repair", "npc");
     private static DadAdsRepairObservation Failure(int seconds = 10) => DadAdsRepairObservation.Idle("Unowned NPC UI appeared during repair") with
         { LastFailure = "Unowned NPC UI appeared during repair", CompletedAtUtc = Now.AddSeconds(seconds) };
-    private static readonly DadRepairRetrySafetyObservation Safe = new(true, true, "settled");
     private static DadPreDutyRepairDecision Tick(DadPreDutyRepairGate gate, int seconds, DadAdsRepairObservation ads,
-        DadRepairRetrySafetyObservation safety = default, int durability = 30)
+        int durability = 30)
         => gate.Evaluate(Policy, DadModuleId.DutySupport, new(), DadEquippedDurabilityObservation.ReadableAt(durability),
-            ads, Now.AddSeconds(seconds), safety);
+            ads, Now.AddSeconds(seconds));
 
     private static DadPreDutyRepairGate Started()
     {
@@ -27,65 +26,31 @@ public sealed class DadRepairRecoveryTests
     }
 
     [Fact]
-    public void ExplicitOwnedFailureIsSurfacedInsteadOfSilentlyWaitingForDurabilityTimeout()
+    public void ExplicitOwnedFailureImmediatelyRequestsAnAdsRetry()
     {
         var gate = new DadPreDutyRepairGate();
         Assert.Equal(DadPreDutyRepairAction.InvokeAds, Tick(gate, 0, DadAdsRepairObservation.Idle()).Action);
         gate.RecordInvocationResult(new(DadAdsRepairInvocationOutcome.Accepted, "accepted"), Now);
         Tick(gate, 1, Running);
         var decision = Tick(gate, 10, Failure());
-        Assert.Equal(DadPreDutyRepairAction.Wait, decision.Action);
+        Assert.Equal(DadPreDutyRepairAction.InvokeAds, decision.Action);
         Assert.Contains("Unowned NPC UI", decision.Summary);
         Assert.Contains("recovery", decision.Summary, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void OneRetryAfterContinuousSafeSettleThenSecondFailureIsTerminalWithItsCause()
+    public void SecondAcceptedAttemptDoesNotReplayAgainAfterFailure()
     {
         var gate = Started();
-        Tick(gate, 10, Failure());
-        for (var second = 11; second < 16; second++)
-            Assert.Equal(DadPreDutyRepairAction.Wait, Tick(gate, second, Failure(), Safe).Action);
-        Assert.Equal(DadPreDutyRepairAction.InvokeAds, Tick(gate, 16, Failure(), Safe).Action);
-        gate.RecordInvocationResult(new(DadAdsRepairInvocationOutcome.Accepted, "accepted retry"), Now.AddSeconds(16));
+        Assert.Equal(DadPreDutyRepairAction.InvokeAds, Tick(gate, 10, Failure()).Action);
+        gate.RecordInvocationResult(new(DadAdsRepairInvocationOutcome.Accepted, "accepted retry"), Now.AddSeconds(10));
         Assert.Equal(DadPreDutyRepairAction.Wait, Tick(gate, 17, Running).Action);
         var rejected = Tick(gate, 20, Failure(20));
         Assert.Equal(DadPreDutyRepairAction.Reject, rejected.Action);
         Assert.Contains("failed again", rejected.Summary);
         Assert.Contains("Unowned NPC UI", rejected.Summary);
-        Assert.Equal(DadPreDutyRepairAction.Reject, Tick(gate, 21, Failure(20), Safe).Action);
+        Assert.Equal(DadPreDutyRepairAction.Reject, Tick(gate, 21, Failure(20)).Action);
         Assert.Equal(2, gate.InvocationCount);
-    }
-
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    public void BusyOrUnreadableTravelAndUiNeverAllowRetry(bool readable, bool safe)
-    {
-        var gate = Started();
-        Tick(gate, 10, Failure());
-        for (var second = 11; second < 40; second++)
-            Assert.Equal(DadPreDutyRepairAction.Wait, Tick(gate, second, Failure(), new(readable, safe, "travel/menu pending")).Action);
-        var rejected = Tick(gate, 40, Failure(), Safe);
-        Assert.Equal(DadPreDutyRepairAction.Reject, rejected.Action);
-        Assert.Contains("30 seconds", rejected.Summary);
-        Assert.Contains("Unowned NPC UI", rejected.Summary);
-        Assert.Equal(1, gate.InvocationCount);
-    }
-
-    [Fact]
-    public void BusyInterruptionOrObservationGapRestartsContinuousSettleProof()
-    {
-        var gate = Started();
-        Tick(gate, 10, Failure());
-        Tick(gate, 11, Failure(), Safe);
-        Tick(gate, 12, Failure(), Safe);
-        Tick(gate, 13, Failure(), new(true, false, "SelectString visible"));
-        Tick(gate, 14, Failure(), Safe);
-        Tick(gate, 15, Failure(), Safe);
-        Assert.Equal(DadPreDutyRepairAction.Wait, Tick(gate, 20, Failure(), Safe).Action); // No observations during gap.
-        for (var second = 21; second < 25; second++) Tick(gate, second, Failure(), Safe);
-        Assert.Equal(DadPreDutyRepairAction.InvokeAds, Tick(gate, 25, Failure(), Safe).Action);
     }
 
     [Theory]
@@ -112,28 +77,15 @@ public sealed class DadRepairRecoveryTests
             "contradictory-status" => Failure() with { Summary = "Idle" }, _ => Failure(),
         };
         for (var second = 10; second < 25; second++)
-            Assert.Equal(DadPreDutyRepairAction.Wait, Tick(gate, second, failure, Safe).Action);
-        Assert.False(gate.NeedsRecoverySafety);
+            Assert.Equal(DadPreDutyRepairAction.Wait, Tick(gate, second, failure).Action);
         Assert.Equal(1, gate.InvocationCount);
     }
 
     [Fact]
-    public void AnotherCompletionDuringRecoveryFailsWithoutStartingMoreWork()
+    public void HealthyGearContinuesWithoutAnotherAdsRequest()
     {
-        var gate = Started(); Tick(gate, 10, Failure());
-        var rejected = Tick(gate, 11, Failure(11), Safe);
-        Assert.Equal(DadPreDutyRepairAction.Reject, rejected.Action);
-        Assert.Contains("ownership is uncertain", rejected.Summary);
-    }
-
-    [Fact]
-    public void HealthyGearSkipsRetryOnlyAfterTravelAndUiHaveSettled()
-    {
-        var gate = Started(); Tick(gate, 10, Failure());
-        Assert.Equal(DadPreDutyRepairAction.Wait, Tick(gate, 11, Failure(), default, 100).Action);
-        for (var second = 12; second < 17; second++) Tick(gate, second, Failure(), Safe, 100);
-        Assert.Equal(DadPreDutyRepairAction.Ready, Tick(gate, 17, Failure(), Safe, 100).Action);
-        Assert.Equal(DadPreDutyRepairAction.Ready, Tick(gate, 18, Failure(), Safe, 100).Action);
+        var gate = Started();
+        Assert.Equal(DadPreDutyRepairAction.Ready, Tick(gate, 10, Failure(), durability: 100).Action);
         Assert.Equal(1, gate.InvocationCount);
     }
 
@@ -142,19 +94,19 @@ public sealed class DadRepairRecoveryTests
     [InlineData(DadAdsRepairInvocationOutcome.Uncertain)]
     public void DeclinedOrUncertainRecoveryInvocationIsNotRetriedAgain(DadAdsRepairInvocationOutcome result)
     {
-        var gate = Started(); Tick(gate, 10, Failure());
-        for (var second = 11; second <= 16; second++) Tick(gate, second, Failure(), Safe);
+        var gate = Started();
+        Assert.Equal(DadPreDutyRepairAction.InvokeAds, Tick(gate, 10, Failure()).Action);
         gate.RecordInvocationResult(new(result, "recovery result"), Now.AddSeconds(16));
-        Assert.Equal(DadPreDutyRepairAction.Reject, Tick(gate, 17, Failure(), Safe).Action);
+        Assert.Equal(DadPreDutyRepairAction.Reject, Tick(gate, 17, Failure()).Action);
         Assert.Equal(2, gate.InvocationCount);
     }
 
     [Fact]
     public void RetryDoesNotRefreshOriginalOverallDeadline()
     {
-        var gate = Started(); Tick(gate, 1190, Failure(1190));
-        for (var second = 1191; second <= 1196; second++) Tick(gate, second, Failure(1190), Safe);
-        gate.RecordInvocationResult(new(DadAdsRepairInvocationOutcome.Accepted, "retry"), Now.AddSeconds(1196));
+        var gate = Started();
+        Assert.Equal(DadPreDutyRepairAction.InvokeAds, Tick(gate, 1190, Failure(1190)).Action);
+        gate.RecordInvocationResult(new(DadAdsRepairInvocationOutcome.Accepted, "retry"), Now.AddSeconds(1190));
         var rejected = Tick(gate, 1200, Running);
         Assert.Equal(DadPreDutyRepairAction.Reject, rejected.Action);
         Assert.Contains("1200-second", rejected.Summary);
@@ -175,14 +127,11 @@ public sealed class DadRepairRecoveryTests
         var gate = new DadPreDutyRepairGate();
         DadPreDutyRepairDecision Observe(int seconds, DadAdsRepairObservation ads)
             => gate.Evaluate(policy, DadModuleId.DutySupport, new(),
-                DadEquippedDurabilityObservation.ReadableAt(30), ads, Now.AddSeconds(seconds), Safe);
+                DadEquippedDurabilityObservation.ReadableAt(30), ads, Now.AddSeconds(seconds));
         Assert.Equal(DadPreDutyRepairAction.InvokeAds, Observe(0, DadAdsRepairObservation.Idle()).Action);
         gate.RecordInvocationResult(new(DadAdsRepairInvocationOutcome.Accepted, "accepted"), Now);
         Observe(1, DadAdsRepairObservation.Running(true, "NPC repair", observedMode));
-        Observe(10, Failure());
-        var recoveryRequested = false;
-        for (var second = 11; second <= 16; second++)
-            recoveryRequested |= Observe(second, Failure()).Action == DadPreDutyRepairAction.InvokeAds;
+        var recoveryRequested = Observe(10, Failure()).Action == DadPreDutyRepairAction.InvokeAds;
         Assert.Equal(recover, recoveryRequested);
         Assert.Equal(1, gate.InvocationCount);
     }
@@ -195,10 +144,7 @@ public sealed class DadRepairRecoveryTests
     {
         var gate = Started();
         Tick(gate, 10, Running);
-        Tick(gate, 11, Failure(completedSeconds));
-        var recoveryRequested = false;
-        for (var second = 12; second <= 17; second++)
-            recoveryRequested |= Tick(gate, second, Failure(completedSeconds), Safe).Action == DadPreDutyRepairAction.InvokeAds;
+        var recoveryRequested = Tick(gate, 11, Failure(completedSeconds)).Action == DadPreDutyRepairAction.InvokeAds;
         Assert.Equal(recover, recoveryRequested);
         Assert.Equal(1, gate.InvocationCount);
     }
