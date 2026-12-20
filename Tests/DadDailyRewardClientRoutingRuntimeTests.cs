@@ -13,6 +13,71 @@ namespace dad.Tests;
 public sealed class DadDailyRewardClientRoutingRuntimeTests
 {
     [Theory]
+    [InlineData(false, false, 78)]
+    [InlineData(true, false, 0)]
+    [InlineData(false, true, 0)]
+    public void OrdinaryScheduleStartSkipsTheProvenPrefixBeforeCreatingJobs(bool resetCrossed, bool changedCharacter, int expected)
+    {
+        var now = new DateTime(2026, 12, 19, 18, 0, 0, DateTimeKind.Utc);
+        var receiptTime = resetCrossed ? now.AddDays(-1) : now;
+        var option = new M.DadPlannerRouletteOption { RouletteId = 1, Key = "ContentRoulette:1", IsAvailable = true };
+        var group = new M.DadPlannerGroup
+        {
+            ActivityMode = M.DadPlannerActivityMode.DailyRoulette,
+            RouletteTarget = option.ToQueueTarget(),
+            Slots = Enumerable.Range(1, 4).Select(i => new M.DadPlannerGroupSlot
+            {
+                SlotId = $"Slot{i}", RequiredAccountKey = new($"account-{i}"),
+                RequiredCharacterKey = new($"character-{i}"), SkipIfDailyRouletteRewardReceived = true,
+            }).ToList(),
+        };
+        var config = new DadRuntime::dad.Configuration
+        {
+            RunAsServerDad = true,
+            PlannerGroups = [group],
+            DailyRouletteCompletions = group.Slots.Select((slot, i) => new M.DadDailyRouletteCompletion
+            {
+                AccountKey = slot.RequiredAccountKey, CharacterKey = slot.RequiredCharacterKey, ContentId = (ulong)i + 1,
+                RouletteId = option.RouletteId, RouletteKey = option.Key, ConfirmedAtUtc = receiptTime,
+                ResetBoundaryUtc = M.DadScheduleRules.GetDailyResetBoundaryUtc(receiptTime),
+                EvidenceId = $"completion-{i}", Proof = M.DadDailyRouletteProof.CompletedDuty,
+            }).ToList(),
+        };
+        config = System.Text.Json.JsonSerializer.Deserialize<DadRuntime::dad.Configuration>(System.Text.Json.JsonSerializer.Serialize(config))!;
+        var log = DispatchProxy.Create<IPluginLog, DadScheduleDutyExitRetryRuntimeTests.QuietLog>();
+        var transport = (DadRuntime::dad.Services.DadTransportService)RuntimeHelpers.GetUninitializedObject(typeof(DadRuntime::dad.Services.DadTransportService));
+        Set(transport, "<CurrentTransport>k__BackingField", new M.DadPeerTransportSnapshot());
+        var roster = new DadRuntime::dad.Services.DadRosterCatalogService(config, null!, null!, transport, null!, log);
+        Set(roster, "currentCatalog", new M.DadAccountRosterCatalog
+        {
+            IsLiveConnectedCatalog = true,
+            Characters = group.Slots.Select((slot, i) => new M.DadRosterCharacter
+            {
+                AccountKey = slot.RequiredAccountKey, CharacterKey = slot.RequiredCharacterKey,
+                ContentId = (ulong)i + (changedCharacter ? 100u : 1u),
+            }).ToList(),
+        });
+        var presets = (DadRuntime::dad.Services.DadPresetProviderService)RuntimeHelpers.GetUninitializedObject(typeof(DadRuntime::dad.Services.DadPresetProviderService));
+        Set(presets, "plannerRouletteCatalog", new[] { option });
+        var scheduler = new Scheduler(config, null!, null!, null!, null!, transport, null!, roster, log, presets);
+        var schedule = new M.DadScheduleDefinition
+        {
+            Entries = Enumerable.Range(0, 78).Select(_ => new M.DadScheduleEntry { GroupId = group.GroupId })
+                .Append(new M.DadScheduleEntry { GroupId = "next-preset" }).ToList(),
+        };
+        var run = M.DadScheduleRules.StartRun(schedule, dryRun: false, manualRun: true, "test", now);
+        var result = (M.DadScheduleRunState)typeof(Scheduler)
+            .GetMethod("SkipProvenDailyRewardEntries", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(scheduler, [schedule, run, now])!;
+
+        Assert.Equal(expected, result.CurrentEntryIndex);
+        Assert.Equal(expected, result.SkippedEntryExecutions);
+        Assert.Empty(config.SchedulerQueue);
+        Assert.Equal(Math.Min(50, expected), config.SchedulerHistory.Count);
+        Assert.All(config.SchedulerHistory, row => Assert.Equal(M.DadSchedulerSkipKind.DailyRouletteReward, row.SkipKind));
+    }
+
+    [Theory]
     [InlineData(0, 2, false, false)]
     [InlineData(1, 1, false, false)]
     [InlineData(2, 1, false, false)]

@@ -21,6 +21,7 @@ public sealed partial class DadSchedulerService
     private readonly DadTransportService transportService;
     private readonly DadWakeTakeoverService wakeTakeoverService;
     private readonly DadRosterCatalogService rosterCatalogService;
+    private readonly DadPresetProviderService? presetProviderService;
     private readonly IPluginLog log;
     private readonly Dictionary<string, string> takeoverDiagnosticStates = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PendingTakeoverCancellation> pendingTakeoverCancellations = new(StringComparer.OrdinalIgnoreCase);
@@ -165,7 +166,8 @@ public sealed partial class DadSchedulerService
         DadTransportService transportService,
         DadWakeTakeoverService wakeTakeoverService,
         DadRosterCatalogService rosterCatalogService,
-        IPluginLog log)
+        IPluginLog log,
+        DadPresetProviderService? presetProviderService = null)
     {
         this.configuration = configuration;
         this.configManager = configManager;
@@ -175,6 +177,7 @@ public sealed partial class DadSchedulerService
         this.transportService = transportService;
         this.wakeTakeoverService = wakeTakeoverService;
         this.rosterCatalogService = rosterCatalogService;
+        this.presetProviderService = presetProviderService;
         this.log = log;
         RecoverAbandonedScheduleRun();
         AdvancePlannerUiRevision();
@@ -5704,7 +5707,71 @@ public sealed partial class DadSchedulerService
             return;
         }
 
-        MaterializeScheduleEntryJob(schedule, state, now);
+        state = SkipProvenDailyRewardEntries(schedule, state, now);
+        if (state.Status == DadScheduleRunStatus.Completed)
+            FinalizeScheduleRun(state);
+        else
+            MaterializeScheduleEntryJob(schedule, state, now);
+    }
+
+    private DadScheduleRunState SkipProvenDailyRewardEntries(DadScheduleDefinition schedule, DadScheduleRunState state, DateTime now)
+    {
+        if (presetProviderService == null || !state.ManualRun || state.DutyExitRetrySource != null ||
+            !string.IsNullOrEmpty(state.RetriedFromRunId) || state.FrozenMemberAssignments.Count != 0 ||
+            configuration.DailyRouletteCompletions is not { Count: > 0 } receipts)
+            return state;
+
+        ILookup<string, ulong>? rosterIds = null;
+        var priorSkips = state.SkippedEntryExecutions;
+        while (state.IsActive && DadScheduleRules.GetCurrentEntry(state, schedule.Entries) is { } entry &&
+               FindPlannerGroup(entry.GroupId) is { ActivityMode: DadPlannerActivityMode.DailyRoulette } group)
+        {
+            if (group.Slots.Any(static slot => slot.LevelSeekTarget is > 0))
+                break;
+
+            var roulette = presetProviderService.ResolvePlannerRouletteTarget(group.RouletteTarget);
+            if (!roulette.IsAvailable)
+                break;
+
+            rosterIds ??= rosterCatalogService.GetUiSnapshot().Catalog.Characters.ToLookup(
+                static row => DadRosterIdentity.BuildKey(row.AccountKey, row.CharacterKey, 0),
+                static row => row.ContentId,
+                StringComparer.OrdinalIgnoreCase);
+            if (!DadScheduleSkipBadgeProjection.HasCompletedDailyReward(group, roulette.Target, rosterIds, receipts, now))
+                break;
+
+            var summary = $"Skipped preset '{group.DisplayName}': persisted exact-character receipts prove every checked row received the selected Daily Roulette reward.";
+            RecordTerminalResult(new DadScheduledCrewJobResult
+            {
+                JobType = DadSchedulerJobType.ScheduledPreset,
+                GroupId = group.GroupId,
+                PresetName = group.DisplayName,
+                RequestedBy = state.RequestedBy,
+                StartedAtUtc = now,
+                CompletedAtUtc = now,
+                FinalPhase = DadSchedulerPresetPhase.Skipped,
+                Success = true,
+                Summary = summary,
+                ScheduleId = schedule.ScheduleId,
+                ScheduleRunId = state.RunId,
+                ScheduleEntryId = entry.EntryId,
+                ScheduleEntryIndex = state.CurrentEntryIndex,
+                ScheduleRepeatIteration = state.RepeatIteration,
+                ScheduleCadence = schedule.Cadence,
+                SkipKind = DadSchedulerSkipKind.DailyRouletteReward,
+            }, save: false);
+            state = DadScheduleRules.AdvanceAfterEntry(state, schedule.Entries, entrySucceeded: true, summary, now, entrySkipped: true);
+        }
+
+        if (state.SkippedEntryExecutions != priorSkips)
+        {
+            ReleaseRetainedScheduleTakeovers("Schedule presets skipped from current-reset completion receipts.");
+            UpdatePendingTakeoverCancellations();
+            configuration.ActiveScheduleRun = state;
+            log.Information("[dad] Skipped {Count} schedule executions from current-reset receipts before waking any clients.",
+                state.SkippedEntryExecutions - priorSkips);
+        }
+        return state;
     }
 
     private bool TryProcessWaitingDadRun(DadScheduleDefinition schedule, DadRunResult visibleRun, DateTime now)
@@ -6254,7 +6321,7 @@ public sealed partial class DadSchedulerService
         });
     }
 
-    private void RecordTerminalResult(DadScheduledCrewJobResult result)
+    private void RecordTerminalResult(DadScheduledCrewJobResult result, bool save = true)
     {
         if (crewFormation != null &&
             !string.IsNullOrWhiteSpace(crewFormation.SchedulerJobId) &&
@@ -6274,7 +6341,8 @@ public sealed partial class DadSchedulerService
             string.Equals(existing.JobId, result.JobId, StringComparison.OrdinalIgnoreCase));
         configuration.SchedulerHistory.Insert(0, result.Clone());
         TrimSchedulerHistory();
-        configuration.Save();
+        if (save)
+            configuration.Save();
     }
 
     private void RecoverAbandonedScheduleRun()

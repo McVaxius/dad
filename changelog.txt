@@ -1,5 +1,6 @@
 ## Unreleased
 
+- **Faster restarts for Daily Roulette schedules.** DAD skips consecutive presets before launching or logging in clients when their saved reward receipts still match the current reset.
 - **Enabled authenticated Coordinator commands by default on new configurations.** Existing saved choices are respected.
 
 ## 2026-12-15 - 2.1.0.37 - Pre-duty repair recovery

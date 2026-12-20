@@ -462,7 +462,8 @@ public sealed partial class Plugin : IDalamudPlugin
             TransportService,
             WakeTakeoverService,
             RosterCatalogService,
-            Log);
+            Log,
+            PresetProviderService);
         AutoPartyFleetMatrixService = new DadAutoPartyFleetMatrixService(
             Configuration,
             GetShareMutationBlocker,

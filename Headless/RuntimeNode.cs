@@ -270,7 +270,6 @@ internal sealed class RuntimeNode : IDisposable
         intelligence = new(configManager, xadb, transport, log, () => character.Clone());
         roster = new(configuration, configManager, xadb, transport, presence, log);
         profiles = new(configuration, configManager, presence, transport, log);
-        scheduler = new(configuration, configManager, profiles, intelligence, presence, transport, wake, roster, log);
         dutyFinder = new(() => character.ContentId, () => automation.Surface == "world", events.Enqueue, Unexpected);
         localDutyQueue = new(log, presence.BuildLiveSafetySnapshot, dutyFinder, presence.BuildLiveQueueConfirmationSnapshot);
         npcNative = new VirtualNpcDutyNative(dutyFinder, () => character.CurrentJobId ?? 0, events.Enqueue, Unexpected);
@@ -343,6 +342,7 @@ internal sealed class RuntimeNode : IDisposable
         (typeof(DadPresetProviderService).GetField("plannerRouletteCatalog", BindingFlags.Instance | BindingFlags.NonPublic)
             ?? throw new MissingFieldException(nameof(DadPresetProviderService), "plannerRouletteCatalog"))
             .SetValue(presets, dutyFinder.RouletteCatalog());
+        scheduler = new(configuration, configManager, profiles, intelligence, presence, transport, wake, roster, log, presets);
         planner = new DadPlannerService(presets, registry, configuration);
         coordinator = new(configuration, configManager, intelligence, roster, presence, transport, claims, new(),
             partyInvite, partyTeardown, queue, worker, planner, log,
