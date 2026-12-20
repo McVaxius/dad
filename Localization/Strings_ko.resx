@@ -8997,7 +8997,7 @@
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>컨트롤과 선택 상태를 더 뚜렷하게 표시합니다.</value></data>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>PartialFailure 후 스케줄 다시 시작</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>부분 실패 후 최대 재시작 횟수</value></data>
-  <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>디버그 전용: 콘텐츠가 미완료된 경우 안전한 정리 후 전체 스케줄을 처음부터 다시 시작합니다. 기존 일일 보상 및 레벨 확인은 유지됩니다. 수동으로 중지한 작업은 재시도하지 않습니다.</value></data>
+  <data name="Restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>콘텐츠가 미완료된 경우 안전한 정리 후 전체 스케줄을 처음부터 다시 시작합니다. 기존 일일 보상 및 레벨 확인은 유지됩니다. 수동으로 중지한 작업은 재시도하지 않습니다.</value></data>
   <data name="text_2867" xml:space="preserve"><value>항목 {0}/{1}</value></data>
   <data name="text_2868" xml:space="preserve"><value>항목 {0}</value></data>
   <data name="text_2869" xml:space="preserve"><value>반복 {0}/{1}</value></data>

@@ -9039,7 +9039,7 @@ Bloqueador(es) de lista</value>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Distingue mejor los controles y los estados de selección.</value></data>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Reiniciar el programa tras PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Máximo de reinicios por fallo parcial</value></data>
-  <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Solo depuración: reinicia todo el programa tras una misión incompleta y una limpieza segura. Se conservan las comprobaciones diarias y de nivel. Nunca se reintenta una parada manual.</value></data>
+  <data name="Restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Reinicia todo el programa tras una misión incompleta y una limpieza segura. Se conservan las comprobaciones diarias y de nivel. Nunca se reintenta una parada manual.</value></data>
   <data name="text_2867" xml:space="preserve"><value>Entrada {0} de {1}</value></data>
   <data name="text_2868" xml:space="preserve"><value>Entrada {0}</value></data>
   <data name="text_2869" xml:space="preserve"><value>Repetición {0} de {1}</value></data>

@@ -14,7 +14,7 @@ public sealed partial class DadSchedulerService
             !DadSchedulePartialFailureRestartRules.CanReserve(schedule, state, run))
             return false;
         var reason = $"Schedule '{state.ScheduleName}' encountered PartialFailure at '{state.CurrentPresetName}'. " +
-                     $"Debug restart {state.PartialFailureRestartCount + 1}/{schedule.PartialFailureRestartLimit} reserved; waiting for cleanup.";
+                     $"Restart {state.PartialFailureRestartCount + 1}/{schedule.PartialFailureRestartLimit} reserved; waiting for cleanup.";
         var reserved = state.Clone();
         reserved.PartialFailureRestartCount++;
         reserved.PartialFailureRestartPendingSinceUtc = now;
@@ -30,7 +30,7 @@ public sealed partial class DadSchedulerService
         FinalizeScheduleRun(DadScheduleRules.BlockRun(reserved, reason, now,
             DadScheduleFailureKind.EntryTerminalFailure));
         configuration.Save();
-        log.Warning("[dad] Reserved debug partial-failure schedule restart {Attempt}/{Limit}; failed request {RequestId}.",
+        log.Warning("[dad] Reserved partial-failure schedule restart {Attempt}/{Limit}; failed request {RequestId}.",
             reserved.PartialFailureRestartCount, schedule.PartialFailureRestartLimit, run.RequestId);
         return true;
     }
@@ -89,7 +89,7 @@ public sealed partial class DadSchedulerService
         {
             restarted.RetriedFromRunId = state.RunId;
             restarted.PartialFailureRestartCount = state.PartialFailureRestartCount;
-            restarted.Summary = $"Debug partial-failure restart {state.PartialFailureRestartCount}/{schedule.PartialFailureRestartLimit}; ordinary daily/level checks remain enabled.";
+            restarted.Summary = $"Partial-failure restart {state.PartialFailureRestartCount}/{schedule.PartialFailureRestartLimit}; ordinary daily/level checks remain enabled.";
             configuration.ActiveScheduleRun = restarted;
         }
         configuration.Save();

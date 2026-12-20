@@ -1,3 +1,7 @@
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls
+
+- **Made partial-failure restarts available in Schedules.** Enable **Restart Schedule on Partial Failure** on a schedule to retry after an eligible incomplete duty and safe cleanup. The option starts off, and the default limit is three restarts.
+
 ## 2026-12-20 - 2.1.0.38 - Faster schedule restarts
 
 - **Faster restarts for Daily Roulette schedules.** DAD skips consecutive presets before launching or logging in clients when their saved reward receipts still match the current reset.
@@ -482,48 +486,48 @@
 
 # dad — changelog
 
-## Unreleased - I490 solo quest handoff
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - I490 solo quest handoff
 
 - I490: Match Questionable's current solo-duty quest step against its live territory/CFC, including a paused manual-entry step. Keep the temporary ADS family settings through that duty and send the existing /fr on action once after entry, before FrenRider's normal ten-second readiness handoff. Do not enable for unrelated, simulated, loading or cutscene states, or repeat after a Stop/rejected enable in the same entry.
 
-## Unreleased - Hindi font availability and recovery
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - Hindi font availability and recovery
 
 - Treat the Hindi language-menu caption as optional while retaining mandatory selected/English catalogue checks. Refresh the stable Hindi option's availability with the existing font generation; unavailable captions use disabled ASCII `Hindi (unavailable)` without blocking ordinary languages.
 - Keep font-failure status readable in ASCII and offer an explicit Use English action for selected Hindi through the existing configuration save route. Retain atlas roles, merges, dimensions and native control IDs.
 - Source integration is complete; compilation, native availability/recovery checks and Linux/Wine acceptance remain pending.
 
-## Unreleased - Original plugin images and UI guidance
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - Original plugin images and UI guidance
 
 - Replace Main's drawn emblem with the existing embedded plugin icon and add original-colour images to Main/Mini Status titles, including collapsed windows. Retain existing body geometry, title text, native actions and saved window placement; borrowed host textures keep aspect ratio and a blank reservation while unavailable.
 - Clarify shared appearance controls and this plugin's existing automation/setup ownership in the README.
 - Source integration is complete; compilation, native image/title/control checks and game acceptance remain pending.
 
-## Unreleased - Button sizing
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - Button sizing
 
 - Use local Toolbar metrics for ordinary and icon buttons and natural heights for single-label action helpers. Grow for the active font and original icons while retaining requested widths and small/dense control sizing.
 - Current Debug/x64 compilation passes. Final actual-product native checks pass 10452 assertions across 64 focused scenes and 144 pointer activations, with integer exit 0 in all 4 routes. Coverage uses English/Hindi captions, original exercised font roles, both densities, 100/150 percent scale and enlarged text; game/GPU acceptance remains separate.
 
-## Unreleased - Managed CJK font atlas
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - Managed CJK font atlas
 
 - Merge one bundled CJK face per font role, selecting the active language's regional forms. Set both managed atlas dimensions to 4096 on every rebuild; preserve font heights, required glyph ranges, symbol merges and host-language coverage.
 - Current compilation and guarded production callback/rebuild checks pass, together with bounded native glyph checks for the checked text. Managed-host readiness, complete displayed glyph coverage, language/scale host rebuilds and game/GPU acceptance remain unverified.
 
-## Unreleased - Four-player dungeon RSR targeting
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - Four-player dungeon RSR targeting
 
 - Acquire matching-run FrenRider RSR targeting before the existing leader and follower duty-entry handoffs. Verify native four-player dungeon identity, preserve other engines and operating modes on rejection, and retain existing suppression holds.
 - Release the exact owned run on completion, exit, cancellation, failure and before temporary-profile teardown or unload. Report rejected or unavailable restoration without claiming success; saved FrenRider profiles remain unchanged.
 
-## Unreleased - Native titlebar shortcuts
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - Native titlebar shortcuts
 
 - Add Main's Settings, Mini Status, Quick Commands, Enabled, online-participant Run now and exact-owner Cancel shortcuts. Recheck current planner, queue and cancellation-cleanup gates on action; share the guarded handlers with retained body controls. Mini Status and Quick Commands add Main/Settings navigation while keeping every body action. Reserve native icon space in custom titles and preserve window identities, motion, opacity and saved geometry. No titlebar wake/relog, remote Send or confirmed Stop action is added.
 - Keep the existing planner action-routing source check aligned with those shared handlers, retaining the distinct direct, scheduler and exact-owner cancellation assertions.
 - Align the existing AutoParty UI checks with translated collapsible headers and the current paired-directory status owner, retaining Main's guarded refresh shortcut and publication-before-directory ordering.
 
-## Unreleased - Community invite
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - Community invite
 
 - Update the Settings community link and website link, displayed invite and clipboard destinations to https://discord.gg/ac6gjDvR8R.
 
-## Unreleased - Recommended gear before ordinary runs
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - Recommended gear before ordinary runs
 
 - Reuse each preset's default-on recommended gear preference for ordinary starts, schedules and repeated runs. The existing checkbox is available with Leveling Mode off; explicitly saved off values remain effective.
 - Keep the existing worker preparation after character, job and world-safety checks and before repair/queueing. Equip once, update the current saved gearset, and warn and continue without retrying on failure or the five-second timeout.
@@ -537,9 +541,9 @@
 
 - Pin the existing AethertekUI checkout to published commit 6c193cf06ac67f954c549cafc2033ac0efdd630a so fresh builds receive the Hindi shaping APIs required by this consumer. Preserve existing credentials, build/package paths and release behavior; hosted execution is verified separately against each published commit.
 
-## Unreleased - Main presentation refinements
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - Main presentation refinements
 
-## Unreleased - Hindi interface
+## 2026-12-20 - 2.1.0.39 - Schedule restart controls - Hindi interface
 
 - Append Hindi to the existing fourteen choices and embed all 2,875 interface strings, including displayed authored service messages. Retain existing locale keys, configuration values, native IDs, automation actions and opaque account/profile/duty data.
 - Own Windows-shaped text through the full Draw/font-status lifecycle and disposal. Route retained measurements, captions, tooltips, controls, selectors and single/multiline editors together; validate Devanagari at each original font-role height while retaining the existing native atlas checks for other scripts. Preserve existing non-Hindi layout, original font roles and game-rendered text policy.

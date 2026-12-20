@@ -8994,7 +8994,7 @@
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>नियंत्रणों और चयन स्थितियों को अधिक स्पष्ट बनाता है।</value></data>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>PartialFailure पर शेड्यूल फिर शुरू करें</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>आंशिक विफलता पर अधिकतम पुनःप्रारंभ</value></data>
-  <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>केवल डीबग: अधूरी ड्यूटी और सुरक्षित सफ़ाई के बाद पूरा शेड्यूल शुरू से फिर चलाएँ। मौजूदा दैनिक इनाम और स्तर जाँच बनी रहती हैं। मैन्युअल रोक के बाद कभी दोबारा प्रयास नहीं होता।</value></data>
+  <data name="Restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>अधूरी ड्यूटी और सुरक्षित सफ़ाई के बाद पूरा शेड्यूल शुरू से फिर चलाएँ। मौजूदा दैनिक इनाम और स्तर जाँच बनी रहती हैं। मैन्युअल रोक के बाद कभी दोबारा प्रयास नहीं होता।</value></data>
   <data name="text_2867" xml:space="preserve"><value>प्रविष्टि {0}/{1}</value></data>
   <data name="text_2868" xml:space="preserve"><value>प्रविष्टि {0}</value></data>
   <data name="text_2869" xml:space="preserve"><value>दोहराव {0}/{1}</value></data>

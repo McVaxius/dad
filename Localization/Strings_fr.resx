@@ -9036,7 +9036,7 @@ Les lignes</value>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Rend les commandes et les états de sélection plus distincts.</value></data>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Redémarrer le planning après PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Nombre maximal de redémarrages après échec partiel</value></data>
-  <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Débogage uniquement : redémarrer tout le planning après une mission inachevée et un nettoyage sûr. Les vérifications quotidiennes et de niveau sont conservées. Un arrêt manuel n'est jamais relancé.</value></data>
+  <data name="Restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Redémarrer tout le planning après une mission inachevée et un nettoyage sûr. Les vérifications quotidiennes et de niveau sont conservées. Un arrêt manuel n'est jamais relancé.</value></data>
   <data name="text_2867" xml:space="preserve"><value>Entrée {0} sur {1}</value></data>
   <data name="text_2868" xml:space="preserve"><value>Entrée {0}</value></data>
   <data name="text_2869" xml:space="preserve"><value>Répétition {0} sur {1}</value></data>

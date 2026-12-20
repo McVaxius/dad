@@ -8994,7 +8994,7 @@
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Denetimleri ve seçim durumlarını daha belirgin hâle getirir.</value></data>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>PartialFailure sonrası programı yeniden başlat</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Kısmi hata sonrası en fazla yeniden başlatma</value></data>
-  <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Yalnızca hata ayıklama: tamamlanmamış görev ve güvenli temizliğin ardından programın tamamını baştan başlatır. Mevcut günlük ödül ve seviye kontrolleri korunur. Elle durdurulan işler asla yeniden denenmez.</value></data>
+  <data name="Restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Tamamlanmamış görev ve güvenli temizliğin ardından programın tamamını baştan başlatır. Mevcut günlük ödül ve seviye kontrolleri korunur. Elle durdurulan işler asla yeniden denenmez.</value></data>
   <data name="text_2867" xml:space="preserve"><value>{0}/{1} kayıt</value></data>
   <data name="text_2868" xml:space="preserve"><value>Kayıt {0}</value></data>
   <data name="text_2869" xml:space="preserve"><value>{0}/{1} tekrar</value></data>

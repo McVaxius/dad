@@ -8994,7 +8994,7 @@
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Giúp phân biệt rõ hơn các điều khiển và trạng thái được chọn.</value></data>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Khởi động lại lịch khi PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Số lần khởi động lại tối đa khi lỗi một phần</value></data>
-  <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Chỉ gỡ lỗi: chạy lại toàn bộ lịch sau nhiệm vụ chưa hoàn thành và dọn dẹp an toàn. Giữ nguyên kiểm tra thưởng hằng ngày và cấp độ. Không bao giờ thử lại sau khi dừng thủ công.</value></data>
+  <data name="Restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Chạy lại toàn bộ lịch sau nhiệm vụ chưa hoàn thành và dọn dẹp an toàn. Giữ nguyên kiểm tra thưởng hằng ngày và cấp độ. Không bao giờ thử lại sau khi dừng thủ công.</value></data>
   <data name="text_2867" xml:space="preserve"><value>Mục {0}/{1}</value></data>
   <data name="text_2868" xml:space="preserve"><value>Mục {0}</value></data>
   <data name="text_2869" xml:space="preserve"><value>Lặp lần {0}/{1}</value></data>

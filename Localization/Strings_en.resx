@@ -8994,7 +8994,7 @@
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Makes controls and selection states more distinct.</value></data>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Restart Schedule on Partial Failure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Maximum partial-failure restarts</value></data>
-  <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried.</value></data>
+  <data name="Restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried.</value></data>
   <data name="text_2867" xml:space="preserve"><value>Entry {0} of {1}</value></data>
   <data name="text_2868" xml:space="preserve"><value>Entry {0}</value></data>
   <data name="text_2869" xml:space="preserve"><value>Repeat {0} of {1}</value></data>

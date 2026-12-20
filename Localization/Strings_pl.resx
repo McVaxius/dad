@@ -8994,7 +8994,7 @@
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Wyraźniej rozróżnia elementy sterujące i stany zaznaczenia.</value></data>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Uruchom harmonogram ponownie po PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Maksymalna liczba restartów po częściowym błędzie</value></data>
-  <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Tylko debugowanie: uruchom cały harmonogram od początku po niedokończonym zadaniu i bezpiecznym sprzątaniu. Dotychczasowe kontrole nagród dziennych i poziomu pozostają bez zmian. Ręczne zatrzymanie nigdy nie powoduje ponowienia.</value></data>
+  <data name="Restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Uruchom cały harmonogram od początku po niedokończonym zadaniu i bezpiecznym sprzątaniu. Dotychczasowe kontrole nagród dziennych i poziomu pozostają bez zmian. Ręczne zatrzymanie nigdy nie powoduje ponowienia.</value></data>
   <data name="text_2867" xml:space="preserve"><value>Pozycja {0} z {1}</value></data>
   <data name="text_2868" xml:space="preserve"><value>Pozycja {0}</value></data>
   <data name="text_2869" xml:space="preserve"><value>Powtórzenie {0} z {1}</value></data>

@@ -9023,7 +9023,7 @@
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Делает элементы управления и состояния выбора более различимыми.</value></data>
   <data name="Restart Schedule on Partial Failure" xml:space="preserve"><value>Перезапускать расписание при PartialFailure</value></data>
   <data name="Maximum partial-failure restarts" xml:space="preserve"><value>Максимум перезапусков при частичном сбое</value></data>
-  <data name="Debug only: restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Только отладка: перезапуск всего расписания после незавершённого задания и безопасной очистки. Проверки ежедневных наград и уровней сохраняются. Ручная остановка никогда не вызывает повторный запуск.</value></data>
+  <data name="Restart the whole schedule after an incomplete duty and safe cleanup. Existing daily and level checks are preserved. Manual stops are never retried." xml:space="preserve"><value>Перезапуск всего расписания после незавершённого задания и безопасной очистки. Проверки ежедневных наград и уровней сохраняются. Ручная остановка никогда не вызывает повторный запуск.</value></data>
   <data name="text_2867" xml:space="preserve"><value>Пункт {0} из {1}</value></data>
   <data name="text_2868" xml:space="preserve"><value>Пункт {0}</value></data>
   <data name="text_2869" xml:space="preserve"><value>Повтор {0} из {1}</value></data>
