@@ -35,6 +35,7 @@ internal interface IDadAuthenticatedAutoPartyWakeTarget
 public sealed class DadWakeTakeoverService : IDisposable
 {
     private static readonly TimeSpan OperationRetention = TimeSpan.FromHours(1);
+    internal static readonly TimeSpan ReadyReconnectGrace = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan TitleLoginRetryIdleDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan TitleLoginRetryMaxObservationGap = TimeSpan.FromSeconds(15);
     private readonly IDadWakeTakeoverTarget target;
@@ -75,6 +76,10 @@ public sealed class DadWakeTakeoverService : IDisposable
     }
 
     public DadWakeTakeoverResultDto Handle(DadWakeTakeoverRequestDto request)
+        => Handle(request, default);
+
+    internal DadWakeTakeoverResultDto Handle(DadWakeTakeoverRequestDto request,
+        DadWorkerSessionId authenticatedCoordinator)
     {
         request ??= new DadWakeTakeoverRequestDto();
         lock (gate)
@@ -118,17 +123,31 @@ public sealed class DadWakeTakeoverService : IDisposable
                     return Blocked(request, null, $"Stale or conflicting takeover token; active operation is {active.Request.OperationToken}.");
                 }
 
-                operation = new OperationState(CloneRequest(request), utcNow());
+                operation = new OperationState(CloneRequest(request), utcNow())
+                {
+                    CoordinatorSessionId = authenticatedCoordinator,
+                };
                 operations[key] = operation;
                 activeOperationKey = key;
             }
 
             if (!SameOperation(operation.Request, request))
                 return Blocked(request, null, "Takeover token was reused with different target data.");
+            if (!operation.CoordinatorSessionId.IsEmpty &&
+                !operation.CoordinatorSessionId.Equals(authenticatedCoordinator))
+                return Blocked(request, null, "Takeover belongs to a different authenticated Coordinator session.");
+            if (operation.CoordinatorSessionId.IsEmpty && !authenticatedCoordinator.IsEmpty)
+                operation.CoordinatorSessionId = authenticatedCoordinator;
 
             if (request.MessageKind == DadWakeTakeoverMessageKind.Cancel)
                 return Cancel(operation, "Takeover cancelled by coordinator.");
 
+            // Check expiry before accepting a late status/GO. A completed takeover is never
+            // rearmed, and an expired or cancelled operation cannot be revived by reconnect.
+            if (ExpireReadyReconnect(operation))
+                return BuildResult(operation);
+            if (operation.ReadyDisconnectedAtUtc.HasValue && !TryReconnectReady(operation))
+                return BuildResult(operation);
             operation.CoordinatorAvailable = true;
             if (operation.RestorationRequested)
             {
@@ -271,6 +290,8 @@ public sealed class DadWakeTakeoverService : IDisposable
         {
             foreach (var operation in operations.Values)
             {
+                if (ExpireReadyReconnect(operation))
+                    continue;
                 if (operation.RestorationRequested)
                 {
                     AdvanceRestoration(operation);
@@ -335,8 +356,16 @@ public sealed class DadWakeTakeoverService : IDisposable
 
             if (IsTerminal(operation.Phase))
             {
-                if (RequiresRestoration(operation))
-                    Cancel(operation, "Coordinator disconnected after takeover.");
+                if (operation.Phase == DadWakeTakeoverPhase.Ready && RequiresRestoration(operation) &&
+                    !operation.RestorationRequested)
+                {
+                    // This callback runs every disconnected frame. Preserve the FIRST loss
+                    // timestamp and the completed operation, not a sliding grace deadline.
+                    operation.CoordinatorAvailable = false;
+                    operation.ReadyDisconnectedAtUtc ??= utcNow();
+                    operation.Summary = "Coordinator disconnected after takeover; waiting up to two minutes for the same operation and exact identity to reconnect. No takeover command will replay.";
+                    ExpireReadyReconnect(operation);
+                }
                 return;
             }
 
@@ -375,6 +404,57 @@ public sealed class DadWakeTakeoverService : IDisposable
             operation.UpdatedAtUtc = utcNow();
         }
     }
+
+    private bool ExpireReadyReconnect(OperationState operation)
+    {
+        if (!operation.ReadyDisconnectedAtUtc.HasValue)
+            return false;
+        var now = utcNow();
+        var lostAt = operation.ReadyDisconnectedAtUtc.Value;
+        if (now >= lostAt && now - lostAt < ReadyReconnectGrace)
+            return false;
+        Cancel(operation, "Coordinator reconnect grace expired after takeover; ordinary cleanup is required.");
+        return true;
+    }
+
+    private bool TryReconnectReady(OperationState operation)
+    {
+        var snapshot = ReadSnapshot(operation, forceExternalRefresh: true);
+        var original = operation.ReadyIdentity;
+        var current = snapshot.Participant;
+        // Unknown/partial live evidence is wait-only; readable contradictory identity is not.
+        if (original != null &&
+            ((!current.WorkerSessionId.IsEmpty && !original.WorkerSessionId.Equals(current.WorkerSessionId)) ||
+             (!current.ManagedAccountKey.IsEmpty && !original.ManagedAccountKey.Equals(current.ManagedAccountKey)) ||
+             (HasCompleteLiveIdentity(current) && current.WorldReadyStable &&
+              (!original.ActiveCharacterKey.Equals(current.ActiveCharacterKey) ||
+               original.Character.ContentId != current.Character.ContentId))))
+        {
+            Block(operation, "Completed takeover identity changed during Coordinator reconnect.", cleanup: true);
+            return false;
+        }
+        if (original == null || original.WorkerSessionId.IsEmpty || original.ManagedAccountKey.IsEmpty ||
+            !snapshot.DadEnabled || !snapshot.RemoteMutationAllowed || !snapshot.ClientRouteConnected ||
+            !snapshot.AccountMatches || !snapshot.CharacterKnownToAccount ||
+            !original.WorkerSessionId.Equals(current.WorkerSessionId) ||
+            !original.ManagedAccountKey.Equals(current.ManagedAccountKey) ||
+            !IsExactStableLiveDestination(current, operation.ActiveRequest.CharacterKey) ||
+            original.Character.ContentId != current.Character.ContentId)
+            return false;
+
+        operation.ReadyDisconnectedAtUtc = null;
+        operation.CoordinatorAvailable = true;
+        operation.Summary = "Coordinator reconnected to the completed exact takeover; current readiness rechecked without replaying reset or relog.";
+        operation.UpdatedAtUtc = utcNow();
+        return true;
+    }
+
+    private static bool MatchesReadyIdentity(OperationState operation, DadParticipantSnapshot current)
+        => operation.ReadyIdentity is { } original &&
+           original.WorkerSessionId.Equals(current.WorkerSessionId) &&
+           original.ManagedAccountKey.Equals(current.ManagedAccountKey) &&
+           original.ActiveCharacterKey.Equals(current.ActiveCharacterKey) &&
+           original.Character.ContentId != 0 && original.Character.ContentId == current.Character.ContentId;
 
     public DadWakeTakeoverStopAllResult StopAll(string reason)
     {
@@ -1416,6 +1496,7 @@ public sealed class DadWakeTakeoverService : IDisposable
         }
 
         operation.Phase = DadWakeTakeoverPhase.Ready;
+        operation.ReadyIdentity = snapshot.Participant.Clone();
         operation.ReadyUtc = utcNow();
         operation.Acknowledgement = DadWakeAcknowledgementState.Executed;
         operation.Summary = $"{operation.ActiveRequest.CharacterKey} is world-ready after takeover.";
@@ -1547,6 +1628,7 @@ public sealed class DadWakeTakeoverService : IDisposable
 
     private DadWakeTakeoverResultDto Cancel(OperationState operation, string reason)
     {
+        operation.ReadyDisconnectedAtUtc = null;
         if (operation.Phase == DadWakeTakeoverPhase.Cancelled &&
             operation.RestorationComplete &&
              !operation.CleanupPending &&
@@ -1678,6 +1760,7 @@ public sealed class DadWakeTakeoverService : IDisposable
 
     private DadWakeTakeoverResultDto Block(OperationState operation, string reason, bool cleanup)
     {
+        operation.ReadyDisconnectedAtUtc = null;
         operation.BlockedReason = string.IsNullOrWhiteSpace(reason) ? "Wake takeover blocked." : reason;
         if (RequiresRestoration(operation))
         {
@@ -2169,9 +2252,11 @@ public sealed class DadWakeTakeoverService : IDisposable
         var currentTargetBlocker = phase == DadWakeTakeoverPhase.Ready
             ? ValidateCoreTarget(snapshot, operation.ActiveRequest)
             : string.Empty;
-        var currentTargetValid = string.IsNullOrWhiteSpace(currentTargetBlocker) &&
+        var currentTargetValid = operation.CoordinatorAvailable &&
+                                 string.IsNullOrWhiteSpace(currentTargetBlocker) &&
                                  snapshot.ClientRouteConnected && snapshot.AccountMatches &&
-                                 snapshot.CharacterKnownToAccount;
+                                 snapshot.CharacterKnownToAccount &&
+                                 MatchesReadyIdentity(operation, snapshot.Participant);
         var status = phase == DadWakeTakeoverPhase.Ready
             ? currentTargetValid ? DadWakeTakeoverStatus.Ready : DadWakeTakeoverStatus.Pending
             : phase is DadWakeTakeoverPhase.Blocked or DadWakeTakeoverPhase.Cancelled
@@ -2213,8 +2298,10 @@ public sealed class DadWakeTakeoverService : IDisposable
             TakeoverVerifiedUtc = operation.ResetIssuedUtc,
             RelogIssuedUtc = operation.RelogIssuedUtc,
             ReadyUtc = operation.ReadyUtc,
-            Summary = phase == DadWakeTakeoverPhase.Ready && !currentTargetValid
-                ? $"Takeover completed previously; waiting for current target safety: {(!string.IsNullOrWhiteSpace(currentTargetBlocker) ? currentTargetBlocker : "client route/account/character catalog proof is unavailable.")}"
+            Summary = phase == DadWakeTakeoverPhase.Ready && operation.ReadyDisconnectedAtUtc.HasValue
+                ? operation.Summary
+                : phase == DadWakeTakeoverPhase.Ready && !currentTargetValid
+                ? $"Takeover completed previously; waiting for current target safety: {(!string.IsNullOrWhiteSpace(currentTargetBlocker) ? currentTargetBlocker : "current identity/route/account/catalog proof is unavailable.")}"
                 : summary ?? operation.Summary,
             BlockedReason = operation.BlockedReason,
             Snapshot = snapshot.Participant?.Clone() ?? new DadParticipantSnapshot(),
@@ -2302,7 +2389,8 @@ public sealed class DadWakeTakeoverService : IDisposable
     }
 
     private static bool SameOperation(DadWakeTakeoverRequestDto left, DadWakeTakeoverRequestDto right)
-        => string.Equals(left.OperationToken, right.OperationToken, StringComparison.OrdinalIgnoreCase) &&
+        => string.Equals(left.SchedulerRunId, right.SchedulerRunId, StringComparison.Ordinal) &&
+           string.Equals(left.OperationToken, right.OperationToken, StringComparison.OrdinalIgnoreCase) &&
            string.Equals(left.SlotId, right.SlotId, StringComparison.OrdinalIgnoreCase) &&
            left.AccountKey.Equals(right.AccountKey) && left.CharacterKey.Equals(right.CharacterKey);
 
@@ -2401,6 +2489,9 @@ public sealed class DadWakeTakeoverService : IDisposable
         public bool CleanupReleaseReservation { get; set; } = true;
         public DadVermaxionMutationAuthorization VermaxionMutationAuthorization { get; set; }
         public bool CoordinatorAvailable { get; set; } = true;
+        public DadWorkerSessionId CoordinatorSessionId { get; set; }
+        public DateTime? ReadyDisconnectedAtUtc { get; set; }
+        public DadParticipantSnapshot? ReadyIdentity { get; set; }
         public bool ReservationRequested { get; set; }
         public string ReservationAttemptToken { get; set; } = string.Empty;
         public bool CharacterPostprocessArmed { get; set; }

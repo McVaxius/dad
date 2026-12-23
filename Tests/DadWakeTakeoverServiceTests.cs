@@ -7,6 +7,17 @@ namespace dad.Tests;
 public sealed class DadWakeTakeoverServiceTests
 {
     [Fact]
+    public void ExistingOneArgumentHandleContractRemainsAvailable()
+    {
+        var target = FakeTarget.Valid(wrongCharacter: true);
+        var service = new DadWakeTakeoverService(target);
+        Func<DadWakeTakeoverRequestDto, DadWakeTakeoverResultDto> handle = service.Handle;
+
+        Assert.Equal(DadWakeTakeoverPhase.AwaitingArHook, handle(Request()).Phase);
+        Assert.NotNull(typeof(DadWakeTakeoverService).GetMethod("Handle", [typeof(DadWakeTakeoverRequestDto)]));
+    }
+
+    [Fact]
     public void TransientIdleWithoutOwnedLeaseSendsNoCommands()
     {
         var target = FakeTarget.Valid(wrongCharacter: true);
@@ -1341,7 +1352,7 @@ public sealed class DadWakeTakeoverServiceTests
     }
 
     [Fact]
-    public void DisconnectAfterReadyCleansUpInPlaceWithoutCharacterRestoration()
+    public void DisconnectAfterReadyGraceExpiryCleansUpInPlaceWithoutCharacterRestoration()
     {
         var clock = new TestClock();
         var target = FakeTarget.Valid(wrongCharacter: true);
@@ -1351,6 +1362,11 @@ public sealed class DadWakeTakeoverServiceTests
         service.Update();
 
         service.OnCoordinatorDisconnected();
+
+        Assert.False(target.Snapshot.MultiModeEnabled);
+        Assert.Equal(DadWakeTakeoverStatus.Pending, service.GetActiveStatus()!.Status);
+        clock.Advance(TimeSpan.FromMinutes(2));
+        service.Update();
 
         Assert.Equal("Target Character@World", target.Snapshot.Participant.ActiveCharacterKey.Value);
         Assert.True(target.Snapshot.MultiModeEnabled);
@@ -1519,6 +1535,7 @@ public sealed class DadWakeTakeoverServiceTests
     [InlineData("wrong-character")]
     [InlineData("wrong-account")]
     [InlineData("wrong-worker")]
+    [InlineData("wrong-cid")]
     [InlineData("route-lost")]
     [InlineData("account-mismatch")]
     [InlineData("character-unknown")]
@@ -1542,6 +1559,7 @@ public sealed class DadWakeTakeoverServiceTests
             case "wrong-character": target.Snapshot.Participant.ActiveCharacterKey = new("Other Character@World"); break;
             case "wrong-account": target.Snapshot.Participant.ManagedAccountKey = new("other-account"); break;
             case "wrong-worker": target.Snapshot.Participant.WorkerSessionId = new("other-worker"); break;
+            case "wrong-cid": target.Snapshot.Participant.Character.ContentId++; break;
             case "route-lost": target.Snapshot.ClientRouteConnected = false; break;
             case "account-mismatch": target.Snapshot.AccountMatches = false; break;
             case "character-unknown": target.Snapshot.CharacterKnownToAccount = false; break;
@@ -2479,6 +2497,187 @@ public sealed class DadWakeTakeoverServiceTests
         Assert.Contains("ReleaseSuppression", target.Actions);
         Assert.Contains("ReleaseReservation", target.Actions);
         Assert.DoesNotContain(target.Actions, IsMutation);
+    }
+
+    [Fact]
+    public void ReadyReconnectRecoversOriginalSchedulerAcknowledgementWithoutReplayingTakeover()
+    {
+        var (service, target, clock) = CompletedWakeWithFreshSnapshots();
+        var coordinator = new DadWorkerSessionId("coordinator-a");
+        var original = service.Handle(StatusRequest(), coordinator);
+        var actions = target.Actions.ToArray();
+        service.OnCoordinatorDisconnected();
+        service.Update();
+
+        var pending = service.GetActiveStatus()!;
+        Assert.Equal(DadWakeTakeoverPhase.Ready, pending.Phase);
+        Assert.Equal(DadWakeTakeoverStatus.Pending, pending.Status);
+        Assert.False(DadSchedulerRoutingRules.CanAcceptReadyAcknowledgement(ReadySlot(), pending));
+        Assert.Contains("two minutes", pending.Summary);
+        clock.Advance(TimeSpan.FromSeconds(30));
+        ReplaceLiveReadySnapshot(target);
+        var ready = service.Handle(StatusRequest(), coordinator);
+
+        Assert.True(DadSchedulerRoutingRules.CanAcceptReadyAcknowledgement(ReadySlot(), ready));
+        Assert.Equal(original.OperationToken, ready.OperationToken);
+        Assert.Equal(original.SchedulerRunId, ready.SchedulerRunId);
+        Assert.Equal(original.ResetIssuedUtc, ready.ResetIssuedUtc);
+        Assert.Equal(original.RelogIssuedUtc, ready.RelogIssuedUtc);
+        Assert.Equal(original.ReadyUtc, ready.ReadyUtc);
+        Assert.Equal(actions, target.Actions);
+        Assert.True(target.CaptureForceFlags[^1]);
+    }
+
+    [Fact]
+    public void ReadyReconnectRepeatedDisconnectFramesCannotExtendGrace()
+    {
+        var (service, target, clock) = CompletedWakeWithFreshSnapshots();
+        var actions = target.Actions.ToArray();
+        service.OnCoordinatorDisconnected();
+        clock.Advance(TimeSpan.FromSeconds(119));
+        service.OnCoordinatorDisconnected();
+        service.Update();
+        Assert.Equal(DadWakeTakeoverStatus.Pending, service.GetActiveStatus()!.Status);
+        Assert.Equal(actions, target.Actions);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        service.OnCoordinatorDisconnected();
+        service.Update();
+        Assert.Null(service.GetActiveStatus());
+        var expired = service.Handle(StatusRequest());
+        Assert.Equal(DadWakeTakeoverPhase.Cancelled, expired.Phase);
+        Assert.Contains("grace expired", expired.BlockedReason);
+        Assert.Equal(DadWakeAcknowledgementState.Executed, expired.AcknowledgementState);
+    }
+
+    [Fact]
+    public void ReadyReconnectIdentityChangeDuringFinalResultCaptureCannotReleaseReadiness()
+    {
+        var (service, target, _) = CompletedWakeWithFreshSnapshots();
+        var actions = target.Actions.ToArray();
+        service.OnCoordinatorDisconnected();
+        ReplaceLiveReadySnapshot(target);
+        var reads = 0;
+        target.OnCapture = _ =>
+        {
+            if (++reads == 2) target.Snapshot.Participant.Character.ContentId++;
+        };
+        var result = service.Handle(StatusRequest());
+        Assert.Equal(DadWakeTakeoverStatus.Pending, result.Status);
+        Assert.False(DadSchedulerRoutingRules.CanAcceptReadyAcknowledgement(ReadySlot(), result));
+        Assert.Equal(actions, target.Actions);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadyReconnectLateReplyOrClockRollbackCannotReviveOperation(bool clockRollback)
+    {
+        var (service, _, clock) = CompletedWakeWithFreshSnapshots();
+        service.OnCoordinatorDisconnected();
+        clock.Advance(clockRollback ? TimeSpan.FromSeconds(-1) : TimeSpan.FromMinutes(3));
+        // No Update between loss and reply: Handle itself must enforce the deadline.
+        Assert.Equal(DadWakeTakeoverPhase.Cancelled, service.Handle(StatusRequest()).Phase);
+        Assert.Equal(DadWakeTakeoverPhase.Cancelled, service.Handle(Request()).Phase);
+    }
+
+    [Theory]
+    [InlineData("worker")]
+    [InlineData("account")]
+    [InlineData("character")]
+    [InlineData("cid")]
+    public void ReadyReconnectContradictoryIdentityFailsClosedWithoutReplaying(string change)
+    {
+        var (service, target, _) = CompletedWakeWithFreshSnapshots();
+        var actions = target.Actions.ToArray();
+        service.OnCoordinatorDisconnected();
+        ReplaceLiveReadySnapshot(target);
+        switch (change)
+        {
+            case "worker": target.Snapshot.Participant.WorkerSessionId = new("other-worker"); break;
+            case "account": target.Snapshot.Participant.ManagedAccountKey = new("other-account"); break;
+            case "character": target.Snapshot.Participant.ActiveCharacterKey = new("Other Character@World"); break;
+            case "cid": target.Snapshot.Participant.Character.ContentId++; break;
+        }
+        var rejected = service.Handle(StatusRequest());
+        Assert.Equal(DadWakeTakeoverStatus.Blocked, rejected.Status);
+        Assert.Contains("identity changed", rejected.BlockedReason);
+        Assert.Equal(actions, target.Actions);
+        service.Update();
+        ReplaceLiveReadySnapshot(target);
+        Assert.Equal(DadWakeTakeoverPhase.Cancelled, service.Handle(StatusRequest()).Phase);
+    }
+
+    [Fact]
+    public void ReadyReconnectRejectsOtherCoordinatorAndChangedRunWithoutDisturbingOriginal()
+    {
+        var (service, target, _) = CompletedWakeWithFreshSnapshots();
+        var coordinator = new DadWorkerSessionId("coordinator-a");
+        service.Handle(StatusRequest(), coordinator);
+        var actions = target.Actions.ToArray();
+        service.OnCoordinatorDisconnected();
+
+        Assert.Equal(DadWakeTakeoverStatus.Blocked,
+            service.Handle(StatusRequest(), new("coordinator-b")).Status);
+        Assert.Equal(DadWakeTakeoverStatus.Blocked, service.Handle(StatusRequest()).Status);
+        var otherRun = StatusRequest();
+        otherRun.SchedulerRunId = "other-run";
+        Assert.Equal(DadWakeTakeoverStatus.Blocked, service.Handle(otherRun, coordinator).Status);
+        Assert.Equal(DadWakeTakeoverStatus.Pending, service.GetActiveStatus()!.Status);
+        Assert.True(DadSchedulerRoutingRules.CanAcceptReadyAcknowledgement(ReadySlot(),
+            service.Handle(StatusRequest(), coordinator)));
+        Assert.Equal(actions, target.Actions);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadyReconnectManualCancellationRemainsTerminal(bool stopAll)
+    {
+        var (service, _, _) = CompletedWakeWithFreshSnapshots();
+        service.OnCoordinatorDisconnected();
+        if (stopAll)
+            Assert.Equal(1, service.StopAll("Operator Stop All").CancelledCount);
+        else
+        {
+            var cancel = Request();
+            cancel.MessageKind = DadWakeTakeoverMessageKind.Cancel;
+            Assert.Equal(DadWakeTakeoverPhase.Cancelled, service.Handle(cancel).Phase);
+        }
+        service.Update();
+        Assert.Equal(DadWakeTakeoverPhase.Cancelled, service.Handle(StatusRequest()).Phase);
+        Assert.Null(service.GetActiveStatus());
+    }
+
+    [Fact]
+    public void ReadyReconnectMissingLiveProofWaitsWithoutResettingGrace()
+    {
+        var (service, target, clock) = CompletedWakeWithFreshSnapshots();
+        var actions = target.Actions.ToArray();
+        service.OnCoordinatorDisconnected();
+        ReplaceLiveReadySnapshot(target);
+        target.Snapshot.Participant.WorldReadyStable = false;
+        clock.Advance(TimeSpan.FromSeconds(60));
+        Assert.Equal(DadWakeTakeoverStatus.Pending, service.Handle(StatusRequest()).Status);
+        clock.Advance(TimeSpan.FromSeconds(59));
+        Assert.Equal(DadWakeTakeoverStatus.Pending, service.Handle(StatusRequest()).Status);
+        Assert.Equal(actions, target.Actions);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(DadWakeTakeoverPhase.Cancelled, service.Handle(StatusRequest()).Phase);
+    }
+
+    [Fact]
+    public void ReadyReconnectSnapshotExceptionCannotGrantReadinessButFreshProofCanRecover()
+    {
+        var (service, target, _) = CompletedWakeWithFreshSnapshots();
+        var actions = target.Actions.ToArray();
+        service.OnCoordinatorDisconnected();
+        target.OnCapture = _ => throw new InvalidOperationException("Transient capture failure");
+        Assert.Equal(DadWakeTakeoverStatus.Pending, service.Handle(StatusRequest()).Status);
+        target.OnCapture = null;
+        Assert.True(DadSchedulerRoutingRules.CanAcceptReadyAcknowledgement(ReadySlot(),
+            service.Handle(StatusRequest())));
+        Assert.Equal(actions, target.Actions);
     }
 
     [Fact]
