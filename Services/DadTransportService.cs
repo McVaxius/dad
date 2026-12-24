@@ -2000,7 +2000,7 @@ public sealed class DadTransportService : IDisposable
             return BuildRejectedWakeTakeover(new DadWakeTakeoverRequestDto(), $"Malformed wake-takeover request: {rejectionReason}");
         if (!IsAuthenticatedCoordinator(context))
             return BuildRejectedWakeTakeover(request, "Wake-takeover request did not come from the authenticated coordinator.");
-        return wakeTakeoverService.Handle(request);
+        return wakeTakeoverService.Handle(request, context.AuthenticatedSourceWorkerSessionId);
     }
 
     private DadClaimDecisionDto HandleClaimRequest(DadInboundRequestContext context, string payloadJson)

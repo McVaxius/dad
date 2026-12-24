@@ -186,6 +186,21 @@ does not log in clients or replay a completed dungeon.
     A worker's `Finalizing` phase is not the coordinator's finalization permission. If Slot1 exits the duty before the followers, the coordinator continues polling the complete worker set; it cannot bypass managed teardown. Successful completion requires a fresh per-run party-boundary acknowledgement (or the existing explicit rosterless/repeat-preservation exception), never proof retained from a previous preset.
     Party teardown and participant leave recovery freeze the prompt baseline before each command attempt. A fresh dialog may need several frames to become ready and populate its text; those intermediate frames do not make it a pre-existing dialog. Exact operation/text checks and one approval per attempt remain mandatory. Participant leave recovery never approves a disband confirmation.
 
+### Completed takeover transport reconnection
+
+A completed Ready wake/relog operation that still owns AutoRetainer restoration tolerates up to
+ten minutes of Coordinator connection loss. Readiness is Pending while disconnected. Only the
+matching authenticated Coordinator session and unchanged run/token/slot, plus fresh exact worker,
+account, character and Content ID evidence, can restore its acknowledgement. The final status
+response also checks the frozen identity. Unknown evidence waits inside the original deadline;
+contradictory identity fails closed. No reset, relog or duty is replayed. Repeated disconnect frames
+or partial replies cannot extend the deadline. Expiry or clock rollback enters ordinary owned
+cleanup; explicit Cancel/Stop All and disposal remain immediate and terminal. A plugin/game restart
+or changed Coordinator session is not an automatic resume. Pre-commit and committed takeover
+behavior and the separate incomplete-duty schedule restart policy remain unchanged. The public
+one-argument Handle contract and existing wire format are preserved. Native multi-client acceptance
+is separate from automated tests and remains pending.
+
 ## Integrations
 
 DAD coordinates a plugin stack; it does not try to replace every part of it. Whenever DAD is enabled, every participating client must have these dependencies loaded:
