@@ -1,4 +1,4 @@
-## Unreleased - Completed takeover reconnect recovery
+## 2026-12-24 - 2.1.0.41 - Completed takeover reconnect recovery
 
 - **Keep completed wake takeovers through brief Coordinator disconnects.** A completed takeover with pending AutoRetainer restoration waits up to ten minutes for the same authenticated Coordinator session and exact worker/account/character/Content ID proof instead of immediately cancelling. Readiness stays pending while disconnected; no reset, relog or duty is replayed. Changed identity, expiry and manual cancellation retain ordinary cleanup.
 
