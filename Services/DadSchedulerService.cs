@@ -1842,11 +1842,10 @@ public sealed partial class DadSchedulerService
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         frozenOrdinarySlots = currentState.Slots.Select(static slot => slot.Clone()).ToList();
         var now = DadClock.UtcNow;
-        var cachedSlots = currentState.Slots.Where(slot => checkedSlotIds.Contains(slot.SlotId) &&
-            configuration.DailyRouletteCompletions is { Count: > 0 } &&
-            DadDailyRouletteCompletionRules.HasCurrentProof(configuration.DailyRouletteCompletions,
-                slot.RequiredAccountKey, slot.RequiredCharacterKey, ResolveFrozenSlotContentId(slot), rouletteTarget!, now))
-            .Select(static slot => slot.SlotId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var checkedIdentities = currentState.Slots.Where(slot => checkedSlotIds.Contains(slot.SlotId))
+            .Select(slot => (slot.SlotId, slot.RequiredAccountKey, slot.RequiredCharacterKey, ResolveFrozenSlotContentId(slot)));
+        var cachedSlots = DadDailyRouletteCompletionRules.FindProvenSlots(
+            configuration.DailyRouletteCompletions, checkedIdentities, rouletteTarget!, now);
         currentState.Slots = currentState.Slots
             .Where(slot => checkedSlotIds.Contains(slot.SlotId) && !cachedSlots.Contains(slot.SlotId))
             .Select(static slot => slot.Clone())
@@ -5716,7 +5715,7 @@ public sealed partial class DadSchedulerService
 
     private DadScheduleRunState SkipProvenDailyRewardEntries(DadScheduleDefinition schedule, DadScheduleRunState state, DateTime now)
     {
-        if (presetProviderService == null || !state.ManualRun || state.DutyExitRetrySource != null ||
+        if (presetProviderService == null || state.DutyExitRetrySource != null ||
             !string.IsNullOrEmpty(state.RetriedFromRunId) || state.FrozenMemberAssignments.Count != 0 ||
             configuration.DailyRouletteCompletions is not { Count: > 0 } receipts)
             return state;

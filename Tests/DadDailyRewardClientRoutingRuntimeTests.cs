@@ -13,10 +13,13 @@ namespace dad.Tests;
 public sealed class DadDailyRewardClientRoutingRuntimeTests
 {
     [Theory]
-    [InlineData(false, false, 78)]
-    [InlineData(true, false, 0)]
-    [InlineData(false, true, 0)]
-    public void OrdinaryScheduleStartSkipsTheProvenPrefixBeforeCreatingJobs(bool resetCrossed, bool changedCharacter, int expected)
+    [InlineData(true, false, false, 78)]
+    [InlineData(true, true, false, 0)]
+    [InlineData(true, false, true, 0)]
+    [InlineData(false, false, false, 78)]
+    [InlineData(false, true, false, 0)]
+    [InlineData(false, false, true, 0)]
+    public void ScheduleStartSkipsTheProvenPrefixBeforeCreatingJobs(bool manualRun, bool resetCrossed, bool changedCharacter, int expected)
     {
         var now = new DateTime(2026, 12, 19, 18, 0, 0, DateTimeKind.Utc);
         var receiptTime = resetCrossed ? now.AddDays(-1) : now;
@@ -62,10 +65,11 @@ public sealed class DadDailyRewardClientRoutingRuntimeTests
         var scheduler = new Scheduler(config, null!, null!, null!, null!, transport, null!, roster, log, presets);
         var schedule = new M.DadScheduleDefinition
         {
+            Cadence = M.DadScheduleCadence.DailyReset,
             Entries = Enumerable.Range(0, 78).Select(_ => new M.DadScheduleEntry { GroupId = group.GroupId })
                 .Append(new M.DadScheduleEntry { GroupId = "next-preset" }).ToList(),
         };
-        var run = M.DadScheduleRules.StartRun(schedule, dryRun: false, manualRun: true, "test", now);
+        var run = M.DadScheduleRules.StartRun(schedule, dryRun: false, manualRun, "test", now);
         var result = (M.DadScheduleRunState)typeof(Scheduler)
             .GetMethod("SkipProvenDailyRewardEntries", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(scheduler, [schedule, run, now])!;

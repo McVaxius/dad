@@ -157,15 +157,15 @@ internal static class DadScheduleSkipBadgeProjection
             return false;
 
         var checkedSlots = slots.Where(static slot => slot.SkipIfDailyRouletteRewardReceived).ToList();
-        return checkedSlots.Count > 0 && checkedSlots.All(slot =>
+        var checkedIdentities = checkedSlots.Select(slot =>
         {
-            if (slot.RequiredAccountKey.IsEmpty || slot.RequiredCharacterKey.IsEmpty)
-                return false;
             var key = DadRosterIdentity.BuildKey(slot.RequiredAccountKey, slot.RequiredCharacterKey, 0);
             var contentIds = rosterContentIds[key].Where(static id => id != 0).Distinct().Take(2).ToArray();
-            return contentIds.Length == 1 && DadDailyRouletteCompletionRules.HasCurrentProof(
-                receipts, slot.RequiredAccountKey, slot.RequiredCharacterKey, contentIds[0], target, nowUtc);
+            return (slot.SlotId, slot.RequiredAccountKey, slot.RequiredCharacterKey,
+                contentIds.Length == 1 ? contentIds[0] : 0);
         });
+        return checkedSlots.Count > 0 && DadDailyRouletteCompletionRules
+            .FindProvenSlots(receipts, checkedIdentities, target, nowUtc).Count == checkedSlots.Count;
     }
 
     private static RunEvidence? SelectRun(

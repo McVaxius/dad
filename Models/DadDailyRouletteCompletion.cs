@@ -35,6 +35,20 @@ public static class DadDailyRouletteCompletionRules
                row.ContentId == contentId && row.RouletteId == target.RouletteId &&
                string.Equals(row.RouletteKey, target.Key, StringComparison.OrdinalIgnoreCase));
 
+    internal static HashSet<string> FindProvenSlots(
+        IReadOnlyList<DadDailyRouletteCompletion>? records,
+        IEnumerable<(string SlotId, DadAccountKey Account, DadCharacterKey Character, ulong ContentId)> slots,
+        DadQueueTarget target,
+        DateTime now)
+    {
+        if (records is not { Count: > 0 })
+            return new(StringComparer.OrdinalIgnoreCase);
+
+        return slots.Where(slot => HasCurrentProof(records, slot.Account, slot.Character, slot.ContentId, target, now))
+            .Select(static slot => slot.SlotId)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
     public static bool RecordReward(List<DadDailyRouletteCompletion> records,
         DadRouletteRewardProbeRequestDto request, DadRouletteRewardProbeResultDto response, DateTime now)
     {
