@@ -1365,7 +1365,7 @@ public sealed class DadWakeTakeoverServiceTests
 
         Assert.False(target.Snapshot.MultiModeEnabled);
         Assert.Equal(DadWakeTakeoverStatus.Pending, service.GetActiveStatus()!.Status);
-        clock.Advance(TimeSpan.FromMinutes(2));
+        clock.Advance(TimeSpan.FromMinutes(10));
         service.Update();
 
         Assert.Equal("Target Character@World", target.Snapshot.Participant.ActiveCharacterKey.Value);
@@ -2513,7 +2513,7 @@ public sealed class DadWakeTakeoverServiceTests
         Assert.Equal(DadWakeTakeoverPhase.Ready, pending.Phase);
         Assert.Equal(DadWakeTakeoverStatus.Pending, pending.Status);
         Assert.False(DadSchedulerRoutingRules.CanAcceptReadyAcknowledgement(ReadySlot(), pending));
-        Assert.Contains("two minutes", pending.Summary);
+        Assert.Contains("ten minutes", pending.Summary);
         clock.Advance(TimeSpan.FromSeconds(30));
         ReplaceLiveReadySnapshot(target);
         var ready = service.Handle(StatusRequest(), coordinator);
@@ -2534,7 +2534,7 @@ public sealed class DadWakeTakeoverServiceTests
         var (service, target, clock) = CompletedWakeWithFreshSnapshots();
         var actions = target.Actions.ToArray();
         service.OnCoordinatorDisconnected();
-        clock.Advance(TimeSpan.FromSeconds(119));
+        clock.Advance(TimeSpan.FromSeconds(599));
         service.OnCoordinatorDisconnected();
         service.Update();
         Assert.Equal(DadWakeTakeoverStatus.Pending, service.GetActiveStatus()!.Status);
@@ -2575,7 +2575,7 @@ public sealed class DadWakeTakeoverServiceTests
     {
         var (service, _, clock) = CompletedWakeWithFreshSnapshots();
         service.OnCoordinatorDisconnected();
-        clock.Advance(clockRollback ? TimeSpan.FromSeconds(-1) : TimeSpan.FromMinutes(3));
+        clock.Advance(clockRollback ? TimeSpan.FromSeconds(-1) : TimeSpan.FromMinutes(11));
         // No Update between loss and reply: Handle itself must enforce the deadline.
         Assert.Equal(DadWakeTakeoverPhase.Cancelled, service.Handle(StatusRequest()).Phase);
         Assert.Equal(DadWakeTakeoverPhase.Cancelled, service.Handle(Request()).Phase);
@@ -2657,7 +2657,7 @@ public sealed class DadWakeTakeoverServiceTests
         service.OnCoordinatorDisconnected();
         ReplaceLiveReadySnapshot(target);
         target.Snapshot.Participant.WorldReadyStable = false;
-        clock.Advance(TimeSpan.FromSeconds(60));
+        clock.Advance(TimeSpan.FromMinutes(9));
         Assert.Equal(DadWakeTakeoverStatus.Pending, service.Handle(StatusRequest()).Status);
         clock.Advance(TimeSpan.FromSeconds(59));
         Assert.Equal(DadWakeTakeoverStatus.Pending, service.Handle(StatusRequest()).Status);

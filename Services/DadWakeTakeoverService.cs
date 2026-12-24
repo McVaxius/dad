@@ -35,7 +35,7 @@ internal interface IDadAuthenticatedAutoPartyWakeTarget
 public sealed class DadWakeTakeoverService : IDisposable
 {
     private static readonly TimeSpan OperationRetention = TimeSpan.FromHours(1);
-    internal static readonly TimeSpan ReadyReconnectGrace = TimeSpan.FromMinutes(2);
+    internal static readonly TimeSpan ReadyReconnectGrace = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan TitleLoginRetryIdleDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan TitleLoginRetryMaxObservationGap = TimeSpan.FromSeconds(15);
     private readonly IDadWakeTakeoverTarget target;
@@ -363,7 +363,7 @@ public sealed class DadWakeTakeoverService : IDisposable
                     // timestamp and the completed operation, not a sliding grace deadline.
                     operation.CoordinatorAvailable = false;
                     operation.ReadyDisconnectedAtUtc ??= utcNow();
-                    operation.Summary = "Coordinator disconnected after takeover; waiting up to two minutes for the same operation and exact identity to reconnect. No takeover command will replay.";
+                    operation.Summary = "Coordinator disconnected after takeover; waiting up to ten minutes for the same operation and exact identity to reconnect. No takeover command will replay.";
                     ExpireReadyReconnect(operation);
                 }
                 return;

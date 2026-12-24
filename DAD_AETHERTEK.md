@@ -189,7 +189,7 @@ does not log in clients or replay a completed dungeon.
 ### Completed takeover transport reconnection
 
 A completed Ready wake/relog operation that still owns AutoRetainer restoration tolerates up to
-two minutes of Coordinator connection loss. Readiness is Pending while disconnected. Only the
+ten minutes of Coordinator connection loss. Readiness is Pending while disconnected. Only the
 matching authenticated Coordinator session and unchanged run/token/slot, plus fresh exact worker,
 account, character and Content ID evidence, can restore its acknowledgement. The final status
 response also checks the frozen identity. Unknown evidence waits inside the original deadline;
