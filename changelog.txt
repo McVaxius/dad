@@ -1,6 +1,6 @@
-## Unreleased
+## 2026-12-26 - 2.1.0.42 - Testing with God Mod Companion
 
-- Recognize the God Mod Companion Backend as a compatible combat provider.
+- Detect the combat backend bundled in God Mod Companion 3.5.0.8 and route BossMod AI commands to it.
 
 ## 2026-12-24 - 2.1.0.41 - Completed takeover reconnect recovery
 
