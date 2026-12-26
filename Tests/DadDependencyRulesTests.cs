@@ -276,7 +276,7 @@ public sealed class DadDependencyRulesTests
         var bossOptions = DadDependencyInstallerRules.ResolveOptions(boss);
         var xadbOptions = DadDependencyInstallerRules.ResolveOptions(xadb);
 
-        Assert.Equal(["BossModReborn", "GodMod", "BossMod"], bossOptions.Select(option => option.SearchText));
+        Assert.Equal(["God Mod Companion", "GodMod", "BossMod"], bossOptions.Select(option => option.SearchText));
         Assert.Single(xadbOptions);
         Assert.Equal("XADatabase", xadbOptions[0].SearchText);
         Assert.DoesNotContain(bossOptions.Concat(xadbOptions), option => option.SearchText.Contains("http", StringComparison.OrdinalIgnoreCase));

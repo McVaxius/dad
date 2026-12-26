@@ -442,7 +442,7 @@ public static class DadDependencyInstallerRules
         {
             return
             [
-                new("Find BMR (BossModReborn)", "BossModReborn", updatesOnly, installedOnly),
+                new("Find God Mod Companion", "God Mod Companion", updatesOnly, installedOnly),
                 new("Find GodMod", "GodMod", updatesOnly, installedOnly),
                 new("Find VBM (BossMod)", "BossMod", updatesOnly, installedOnly),
             ];
