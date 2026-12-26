@@ -299,6 +299,7 @@ public sealed class DadCombatRotationService(
             var hosts = pluginInterface.InstalledPlugins.Where(plugin => plugin.IsLoaded &&
                 (string.Equals(plugin.InternalName, "GodMod", StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(plugin.InternalName, "BossModReborn", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(plugin.InternalName, "GmcBossMod", StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(plugin.InternalName, "BossMod", StringComparison.OrdinalIgnoreCase))).ToArray();
             if (hosts.Length != 1)
             {
