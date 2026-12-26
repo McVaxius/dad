@@ -299,24 +299,16 @@ public sealed class DadCombatRotationService(
             var hosts = pluginInterface.InstalledPlugins.Where(plugin => plugin.IsLoaded &&
                 (string.Equals(plugin.InternalName, "GodMod", StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(plugin.InternalName, "BossModReborn", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(plugin.InternalName, "GmcBossMod", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(plugin.InternalName, "BossMod", StringComparison.OrdinalIgnoreCase)))
-                .Select(plugin => plugin.InternalName).ToList();
-            if (hosts.Count == 0)
+                 string.Equals(plugin.InternalName, "BossMod", StringComparison.OrdinalIgnoreCase))).ToArray();
+            if (hosts.Length != 1)
             {
-                var bundled = pluginInterface.GetIpcSubscriber<object?>("BMRVariantLoader.Suite.GetBundledBackend.v1");
-                if (bundled?.HasFunction == true && bundled.InvokeFunc() != null)
-                    hosts.Add("GmcBossMod");
-            }
-            if (hosts.Count != 1)
-            {
-                failure = hosts.Count == 0
+                failure = hosts.Length == 0
                     ? "No compatible BossMod host is loaded; DAD sent no AI command."
                     : "Multiple BossMod hosts are loaded; DAD sent no AI command. Load only one native host.";
                 return false;
             }
-            var prefix = string.Equals(hosts[0], "GodMod", StringComparison.OrdinalIgnoreCase) ? "/gmai"
-                : string.Equals(hosts[0], "BossMod", StringComparison.OrdinalIgnoreCase) ? "/vbmai" : "/bmrai";
+            var prefix = string.Equals(hosts[0].InternalName, "GodMod", StringComparison.OrdinalIgnoreCase) ? "/gmai"
+                : string.Equals(hosts[0].InternalName, "BossMod", StringComparison.OrdinalIgnoreCase) ? "/vbmai" : "/bmrai";
             command = $"{prefix} {(enabled ? "on" : "off")}";
             failure = string.Empty;
             return true;

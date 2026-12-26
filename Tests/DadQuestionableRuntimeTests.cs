@@ -124,15 +124,6 @@ public sealed class DadQuestionableRuntimeTests
             Assert.True(fixture.WarningCount > 0);
     }
 
-    [Fact]
-    public void ForceCommandsUsesTheReadyBundledBackendWithoutASeparateHost()
-    {
-        using var fixture = new DungeonTargetingFixture { LoadedHosts = [], BundledBackendReady = true };
-        Assert.True(fixture.Combat.TryApplyDutySupportEntryMode(
-            DadRuntime::dad.DadCombatRotationMode.ForceCommands, "gmc-bundled", out _, out _));
-        Assert.Equal(new[] { "/bmrai on" }, fixture.Events);
-    }
-
     [Theory]
     [InlineData("missing")]
     [InlineData("ambiguous")]
@@ -223,7 +214,6 @@ public sealed class DadQuestionableRuntimeTests
         public bool ReleaseAccepted = true;
         public bool CommandAccepted = true;
         public string[] LoadedHosts = ["BossModReborn"];
-        public bool BundledBackendReady;
         public int WarningCount;
 
         public DungeonTargetingFixture()
@@ -258,8 +248,6 @@ public sealed class DadQuestionableRuntimeTests
                 var endpoint = (string)args![0]!;
                 return Proxy(method.ReturnType, (call, values) =>
                 {
-                    if (endpoint == "BMRVariantLoader.Suite.GetBundledBackend.v1")
-                        return call.Name == "get_HasFunction" ? true : BundledBackendReady ? this : null;
                     Assert.Equal("InvokeFunc", call.Name);
                     if (endpoint == "FrenRider.Dad.AcquireDungeonRsrAggro")
                     {

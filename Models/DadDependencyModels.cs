@@ -128,7 +128,7 @@ public static class DadDependencyRules
         new("vnavmesh", "vnavmesh", ["vnavmesh"]),
         new("XADatabase", "XA Database", ["XADatabase"], "0.0.0.39"),
         new("XASlave", "XA Slave", ["XASlave"]),
-        new("BossMod", "BossMod", ["GmcBossMod", "BossModReborn", "GodMod", "BossMod"]),
+        new("BossMod", "BossMod", ["BossModReborn", "GodMod", "BossMod"]),
     ];
 
     public static DadDependencySnapshot Evaluate(

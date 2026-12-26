@@ -1,5 +1,4 @@
 using Dalamud.Plugin;
-using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
 using dad.Models;
 
@@ -12,8 +11,6 @@ public sealed class DadDependencyService : IDisposable
     private readonly object gate = new();
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly IPluginLog log;
-    private readonly ICallGateSubscriber<object?> bundledBossMod;
-    private readonly ICallGateSubscriber<object> backendChanged;
     private DadDependencySnapshot snapshot = DadDependencySnapshot.CreateChecking();
     private DateTime nextInspectionUtc = DateTime.MinValue;
     private long revision;
@@ -24,9 +21,6 @@ public sealed class DadDependencyService : IDisposable
     {
         this.pluginInterface = pluginInterface;
         this.log = log;
-        bundledBossMod = pluginInterface.GetIpcSubscriber<object?>("BMRVariantLoader.Suite.GetBundledBackend.v1");
-        backendChanged = pluginInterface.GetIpcSubscriber<object>("BMRVariantLoader.Suite.BackendChanged.v1");
-        backendChanged.Subscribe(OnBackendChanged);
         pluginInterface.ActivePluginsChanged += OnActivePluginsChanged;
     }
 
@@ -103,9 +97,6 @@ public sealed class DadDependencyService : IDisposable
                     plugin.IsLoaded,
                     plugin.IsOutdated));
             }
-            if (bundledBossMod.HasFunction && bundledBossMod.InvokeFunc() is { } backend)
-                metadata.Add(new DadInstalledPluginMetadata("GmcBossMod", "GMC combat backend",
-                    backend.GetType().Assembly.GetName().Version?.ToString() ?? string.Empty, true, false));
 
             lock (gate)
             {
@@ -129,14 +120,11 @@ public sealed class DadDependencyService : IDisposable
         if (disposed)
             return;
         disposed = true;
-        backendChanged.Unsubscribe(OnBackendChanged);
         pluginInterface.ActivePluginsChanged -= OnActivePluginsChanged;
     }
 
     private void OnActivePluginsChanged(IActivePluginsChangedEventArgs _)
         => MarkDirty();
-
-    private void OnBackendChanged() => MarkDirty();
 
     private void RetainChecking(string summary)
     {

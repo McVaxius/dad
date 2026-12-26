@@ -23,9 +23,7 @@
     "IconUrl": "https://raw.githubusercontent.com/McVaxius/dad/main/images/icon.png",
     "DownloadLinkInstall": "https://github.com/McVaxius/dad/releases/download/v2.1.0.41/latest.zip",
     "DownloadLinkUpdate": "https://github.com/McVaxius/dad/releases/download/v2.1.0.41/latest.zip",
-    "TestingAssemblyVersion": "2.1.0.42",
-    "TestingDalamudApiLevel": 15,
-    "DownloadLinkTesting": "https://github.com/McVaxius/dad/releases/download/testing-v2.1.0.42/latest.zip",
+    "DownloadLinkTesting": "https://github.com/McVaxius/dad/releases/latest/download/latest.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
     "LoadPriority": 0
