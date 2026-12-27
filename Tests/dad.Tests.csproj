@@ -66,6 +66,9 @@
     <Compile Include="..\Services\DadWorkerRunCommandQueue.cs" Link="DadWorkerRunCommandQueue.cs" />
     <Compile Include="..\Services\DadLifecycleCleanupRules.cs" Link="DadLifecycleCleanupRules.cs" />
     <Compile Include="..\Services\DadDutyLifecycleRules.cs" Link="DadDutyLifecycleRules.cs" />
+    <Compile Include="..\Services\DadRotationPlanner.cs" Link="DadRotationPlanner.cs" />
+    <Compile Include="..\Services\DadRotationTimingLedger.cs" Link="DadRotationTimingLedger.cs" />
+    <Compile Include="..\Services\DadRotationOccurrenceRules.cs" Link="DadRotationOccurrenceRules.cs" />
     <Compile Include="..\Services\DadCompletionCommandRules.cs" Link="DadCompletionCommandRules.cs" />
     <Compile Include="..\Services\DadAutoRetainerPostprocessLease.cs" Link="DadAutoRetainerPostprocessLease.cs" />
     <Compile Include="..\Services\DadNpcDutyEligibility.cs" Link="DadNpcDutyEligibility.cs" />
