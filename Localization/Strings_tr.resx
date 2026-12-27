@@ -9012,4 +9012,8 @@
   <data name="text_2881" xml:space="preserve"><value>Görevde · tamamlanması bekleniyor</value></data>
   <data name="text_2882" xml:space="preserve"><value>Bu kayıt tamamlanıyor</value></data>
   <data name="text_2883" xml:space="preserve"><value>FrenRider savaş için etkinleştirildi</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>Diğer</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Kayıtlı eğik çizgi komutu</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>DAD görevi yürütürken ilerlemeyi izleyin.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>Koordinatör komutları için bu izin gerekir. Hızlı paneli ve yapılandırılmış karakter yükleme komutlarını kapsar. Yalnızca tek satırlık kayıtlı eğik çizgi komutları kabul edilir. DAD kapalıyken veya yalnızca yerel moddayken uzaktan değişiklikler yine reddedilir.</value></data>
 </root>

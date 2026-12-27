@@ -21,7 +21,7 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
     private DateTime pendingActionExpiresUtc = DateTime.MinValue;
 
     public DadMiniStatusWindow(Plugin plugin)
-        : base("DAD Mini Status###DadMiniStatus", ImGuiWindowFlags.HorizontalScrollbar)
+        : base("DAD Mini Status###DadMiniStatus")
     {
         this.plugin = plugin;
         SizeConstraints = new WindowSizeConstraints
@@ -80,40 +80,54 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
         plugin.DrawWindowBackdrop(this);
         using var structuralBackgrounds = MaterialSkin.StructuralBackgroundStyle();
         if (MaterialTheme.Current.IsLcars) MaterialLcars.Header(UiText.T(WindowName.Split("##", 2)[0]));
+        UiGui.TitleWithButtons(WindowName.Split("##", 2)[0], null, this);
         ApplyPendingPositionChange();
         var snapshot = plugin.BuildMiniStatusSnapshot();
-        DrawSummary(snapshot);
-        ImGui.Separator();
+        if (DadUi.BeginCard("dad-mini-summary"))
+        {
+            DrawSummary(snapshot);
+            DadUi.EndCard();
+        }
+        using var controls = MaterialControls.Push(MaterialControlContext.Toolbar);
         var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
-        var showDetails = UiGui.TreeNode("Details");
+        var showDetails = UiGui.TreeNode("Details", padded: true);
         if (showDetails)
             ImGui.TreePop();
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var scale = MaterialTheme.Metrics.Scale;
         var stopLabel = IsPending("stop-all") ? "Confirm Stop all" : "Stop all";
-        var actionsWidth = MathF.Ceiling(DadUi.IconButtonWidth("Open full DAD") * scale)
-            + MathF.Ceiling(DadUi.IconButtonWidth(stopLabel) * scale) + gap + 1f;
+        var openWidth = MathF.Ceiling(Math.Max(129, DadUi.ButtonWidth("Open full DAD")) * scale);
+        var stopWidth = MathF.Ceiling(Math.Max(153, DadUi.ButtonWidth(stopLabel)) * scale);
+        var actionsWidth = openWidth + stopWidth + gap;
         if (ImGui.GetItemRectMax().X + gap + actionsWidth <= right)
         {
             ImGui.SameLine();
             ImGui.SetCursorScreenPos(new Vector2(right - actionsWidth, ImGui.GetCursorScreenPos().Y));
         }
-        if (DadUi.IconButton("Open full DAD", MaterialIcon.ExternalLink))
+        if (DadUi.Button("Open full DAD", size: new Vector2(openWidth, 0)))
             plugin.OpenMainUi();
-        DrawEmergencyStop(stopLabel);
+        DrawEmergencyStop(stopLabel, stopWidth);
         if (!showDetails)
             return;
 
-        DrawHeader(snapshot);
-        DrawRun(snapshot);
-        var autoPartyNeedsAttention = !string.IsNullOrWhiteSpace(snapshot.AutoParty.FirstBlocker) || IsPending("autoparty-disband");
-        if (UiGui.CollapsingHeader("AutoParty", autoPartyNeedsAttention ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None))
-            DrawAutoParty(snapshot.AutoParty);
-        DrawScheduler(snapshot);
-        DrawInboundTakeover(snapshot.LocalTakeover);
-        DrawFailures(snapshot);
-        DrawWorkers(snapshot);
-        DrawStopAllStatus(snapshot.LastStopAll);
+        var windowRootId = ImGui.GetID("");
+        var detailHeight = Math.Max(ImGui.GetFrameHeightWithSpacing() * 2, ImGui.GetContentRegionAvail().Y);
+        if (ImGui.BeginChild("dad-mini-details", new Vector2(0, detailHeight), false, ImGuiWindowFlags.None))
+        {
+            ImGuiP.PushOverrideID(windowRootId);
+            DrawHeader(snapshot);
+            DrawRun(snapshot);
+            var autoPartyNeedsAttention = !string.IsNullOrWhiteSpace(snapshot.AutoParty.FirstBlocker) || IsPending("autoparty-disband");
+            if (UiGui.CollapsingHeader("AutoParty", autoPartyNeedsAttention ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None))
+                DrawAutoParty(snapshot.AutoParty);
+            DrawScheduler(snapshot);
+            DrawInboundTakeover(snapshot.LocalTakeover);
+            DrawFailures(snapshot);
+            DrawWorkers(snapshot);
+            DrawStopAllStatus(snapshot.LastStopAll);
+            ImGui.PopID();
+        }
+        ImGui.EndChild();
     }
 
     private static void DrawInboundTakeover(DadWakeTakeoverResultDto? takeover)
@@ -244,10 +258,10 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
         DadUi.EndCard(flat: true);
     }
 
-    private void DrawEmergencyStop(string stopLabel)
+    private void DrawEmergencyStop(string stopLabel, float width)
     {
-        DadUi.SameLineIfFits(DadUi.IconButtonWidth(stopLabel));
-        if (DadUi.IconButton(stopLabel, MaterialIcon.Stop, DadUiTone.Danger))
+        DadUi.SameLineIfFits(width / MaterialTheme.Metrics.Scale);
+        if (DadUi.Button(stopLabel, DadUiTone.Danger, new Vector2(width, 0)))
         {
             Guarded("stop-all", () =>
             {
@@ -293,18 +307,21 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
                     : UiText.F("Entry {0}", cursor.EntryPosition));
         }
 
+        if (schedule.TotalEntryExecutions > 0)
+        {
+            const float progressWidth = 77;
+            if (cursor.EntryPosition > 0) DadUi.SameLineIfFits(progressWidth);
+            DadUi.Progress((float)schedule.CompletedEntryExecutions / schedule.TotalEntryExecutions, progressWidth);
+        }
+
         var started = job?.StartedAtUtc ?? (belongsToEntry ? run.CurrentExecutorStatus.StartedAtUtc : null);
         if (started.HasValue && started.Value != default)
         {
             using var caption = UiText.Font(UiFontRole.Caption);
             var elapsed = UiText.F("{0} on this entry", FormatDuration((schedule.CompletedAtUtc ?? snapshot.GeneratedAtUtc) - started.Value));
             DadUi.SameLineIfFits(MaterialText.Measure(elapsed).X / MaterialTheme.Metrics.Scale);
-            UiGui.TextWrapped(elapsed);
+            UiGui.TextDisabled(elapsed);
         }
-
-        if (schedule.TotalEntryExecutions > 0)
-            ImGui.ProgressBar(Math.Clamp((float)schedule.CompletedEntryExecutions / schedule.TotalEntryExecutions, 0, 1),
-                new Vector2(-1, 6 * MaterialTheme.Metrics.Scale), string.Empty);
 
         using (UiText.Font(UiFontRole.BodyStrong))
             UiGui.TextWrapped(cursor.PresetName);
@@ -329,15 +346,24 @@ public sealed class DadMiniStatusWindow : Window, IDisposable
 
         if (schedule.IsActive && !blocked && cursor.NextPresetName.Length > 0)
         {
-            ImGui.Separator();
-            UiGui.TextWrapped(UiText.F("Next {0}", cursor.NextPresetName));
+            using var caption = UiText.Font(UiFontRole.Caption);
+            var next = UiText.F("Next {0}", cursor.NextPresetName);
+            var width = MaterialText.Measure(next).X;
+            var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+            if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + width <= right)
+            {
+                ImGui.SameLine();
+                ImGui.SetCursorScreenPos(new Vector2(right - width, ImGui.GetCursorScreenPos().Y));
+            }
+            UiGui.TextDisabled(next);
         }
     }
 
     private static void DrawSummaryHeader(string title, string status, DadUiTone tone)
     {
         var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
-        UiGui.TextWrapped(title);
+        using (UiText.Font(UiFontRole.BodyStrong))
+            UiGui.TextWrapped(title);
         var width = DadUi.BadgeWidth(status) * MaterialTheme.Metrics.Scale;
         if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + width <= right)
         {

@@ -9041,4 +9041,8 @@
   <data name="text_2881" xml:space="preserve"><value>В задании · ожидание завершения</value></data>
   <data name="text_2882" xml:space="preserve"><value>Завершение этого пункта</value></data>
   <data name="text_2883" xml:space="preserve"><value>FrenRider включён для боя</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>Ещё</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Зарегистрированная слеш-команда</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>Следите за ходом выполнения задания в DAD.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>Для команд координатора требуется это разрешение. Оно действует для быстрой панели и настроенных команд при загрузке персонажа. Принимаются только однострочные зарегистрированные слеш-команды. Если DAD отключён или работает в локальном режиме, удалённые изменения по-прежнему отклоняются.</value></data>
 </root>

@@ -9012,4 +9012,8 @@
   <data name="text_2881" xml:space="preserve"><value>W instancji · oczekiwanie na ukończenie</value></data>
   <data name="text_2882" xml:space="preserve"><value>Kończenie tej pozycji</value></data>
   <data name="text_2883" xml:space="preserve"><value>FrenRider włączony do walki</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>Więcej</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Zarejestrowane polecenie z ukośnikiem</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>Obserwuj postęp, gdy DAD wykonuje zadanie.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>Polecenia koordynatora wymagają tej zgody. Obejmuje ona szybki panel i skonfigurowane polecenia przy wczytywaniu postaci. Akceptowane są tylko zarejestrowane, jednowierszowe polecenia z ukośnikiem. Wyłączony DAD lub tryb tylko lokalny nadal blokuje zdalne zmiany.</value></data>
 </root>

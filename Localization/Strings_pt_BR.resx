@@ -9012,4 +9012,8 @@
   <data name="text_2881" xml:space="preserve"><value>Na missão · aguardando a conclusão</value></data>
   <data name="text_2882" xml:space="preserve"><value>Finalizando esta etapa</value></data>
   <data name="text_2883" xml:space="preserve"><value>FrenRider ativado para combate</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>Mais</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Comando de barra registrado</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>Acompanhe o progresso enquanto o DAD executa o dever.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>Os comandos do coordenador exigem esta autorização. Ela abrange o painel rápido e os comandos configurados no carregamento do personagem. Só são aceitos comandos de barra registrados de uma linha. Com o DAD desativado ou no modo somente local, as alterações remotas continuam bloqueadas.</value></data>
 </root>

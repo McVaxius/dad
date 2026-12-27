@@ -9012,4 +9012,8 @@
   <data name="text_2881" xml:space="preserve"><value>In duty · waiting for completion</value></data>
   <data name="text_2882" xml:space="preserve"><value>Finishing this entry</value></data>
   <data name="text_2883" xml:space="preserve"><value>FrenRider enabled for combat</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>More</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Registered slash command</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>Monitor progress while DAD handles duty execution.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>Coordinator commands require this opt-in. It covers quick-panel and configured character-load commands. Only one-line registered slash commands are accepted. Disabled DAD or Local-only mode still rejects remote mutation.</value></data>
 </root>

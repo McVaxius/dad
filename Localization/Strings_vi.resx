@@ -9012,4 +9012,8 @@
   <data name="text_2881" xml:space="preserve"><value>Trong nhiệm vụ · đang chờ hoàn tất</value></data>
   <data name="text_2882" xml:space="preserve"><value>Đang hoàn tất mục này</value></data>
   <data name="text_2883" xml:space="preserve"><value>Đã bật FrenRider để chiến đấu</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>Thêm</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Lệnh dấu gạch chéo đã đăng ký</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>Theo dõi tiến độ trong khi DAD thực hiện nhiệm vụ.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>Lệnh của điều phối viên cần quyền này. Quyền áp dụng cho bảng lệnh nhanh và các lệnh đã cấu hình khi tải nhân vật. Chỉ chấp nhận lệnh dấu gạch chéo một dòng đã đăng ký. Khi tắt DAD hoặc dùng chế độ chỉ cục bộ, các thay đổi từ xa vẫn bị từ chối.</value></data>
 </root>

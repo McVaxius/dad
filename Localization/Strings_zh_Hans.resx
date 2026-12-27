@@ -9020,4 +9020,8 @@
   <data name="text_2881" xml:space="preserve"><value>副本进行中 · 等待完成</value></data>
   <data name="text_2882" xml:space="preserve"><value>正在结束本项</value></data>
   <data name="text_2883" xml:space="preserve"><value>已启用 FrenRider 进行战斗</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>更多</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>已注册的斜杠命令</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>在 DAD 执行任务期间查看进度。</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>协调端命令需要此授权。它适用于快捷面板和已配置的角色加载命令。仅接受已注册的单行斜杠命令。DAD 已禁用或处于仅本地模式时，仍会拒绝远程更改。</value></data>
 </root>

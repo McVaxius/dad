@@ -9054,4 +9054,8 @@ Les lignes</value>
   <data name="text_2881" xml:space="preserve"><value>En mission · en attente de la fin</value></data>
   <data name="text_2882" xml:space="preserve"><value>Finalisation de cette entrée</value></data>
   <data name="text_2883" xml:space="preserve"><value>FrenRider activé pour le combat</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>Plus</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Commande slash enregistrée</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>Surveillez la progression pendant que DAD effectue la mission.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>Les commandes du coordinateur nécessitent cette autorisation. Elle couvre le panneau rapide et les commandes configurées au chargement d’un personnage. Seules les commandes slash enregistrées sur une ligne sont acceptées. DAD désactivé ou le mode local seul bloque toujours les modifications distantes.</value></data>
 </root>

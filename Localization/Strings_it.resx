@@ -9050,4 +9050,8 @@ Tempo di recupero di</value>
   <data name="text_2881" xml:space="preserve"><value>In missione · in attesa del completamento</value></data>
   <data name="text_2882" xml:space="preserve"><value>Completamento di questa voce</value></data>
   <data name="text_2883" xml:space="preserve"><value>FrenRider attivato per il combattimento</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>Altro</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Comando slash registrato</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>Controlla i progressi mentre DAD svolge la missione.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>I comandi del coordinatore richiedono questa autorizzazione. Vale per il pannello rapido e per i comandi configurati al caricamento del personaggio. Sono accettati solo comandi slash registrati di una riga. Con DAD disattivato o in modalità solo locale, le modifiche da remoto vengono ancora rifiutate.</value></data>
 </root>

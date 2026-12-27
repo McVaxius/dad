@@ -261,10 +261,10 @@ public sealed partial class MainWindow : Window, IDisposable
         using var structuralBackgrounds = MaterialSkin.StructuralBackgroundStyle();
         if (MaterialTheme.Current.IsLcars) MaterialLcars.Header(UiText.T(WindowName.Split("##", 2)[0]));
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0.0";
+        UiGui.TitleWithButtons(PluginInfo.DisplayName, $"{PluginInfo.DisplayName} {version}", this, showPluginIcon: true);
         ApplyPendingPositionChange();
         var windowRootId = ImGui.GetID("");
 
-        var configuration = plugin.Configuration;
         var profile = plugin.ConfigManager.GetActiveConfig();
         var runState = plugin.GetVisibleRunState();
         var activityDisplay = DadActivityDisplaySelector.Select(
@@ -283,13 +283,7 @@ public sealed partial class MainWindow : Window, IDisposable
             deferredStatusTab = null;
         }
 
-        DrawShellHeader(configuration, profile, runState, characterPool, version);
-        DrawConfigurationPersistenceWarning();
-        if (Plugin.IsBusy(runState.LocalRun) || Plugin.IsBusy(runState.AuthorityRun))
-            DrawActiveRunBanner(runState, activityDisplay.Run);
-        ImGui.Spacing();
-
-        DrawMainWorkspaceRail(runState, profile, characterPool, activityDisplay.Run, windowRootId);
+        DrawMainWorkspace(runState, profile, characterPool, activityDisplay.Run, windowRootId);
 
         DrawScheduleImportConfirmation();
         DrawPlannerImportConfirmation();
@@ -299,12 +293,10 @@ public sealed partial class MainWindow : Window, IDisposable
         pendingStatusTab = null;
     }
 
-    private void DrawMainWorkspaceRail(DadVisibleRunState runState, CharacterConfig profile,
+    private void DrawMainWorkspace(DadVisibleRunState runState, CharacterConfig profile,
         DadCharacterPool characterPool, DadRunResult displayRun, uint windowRootId)
     {
         var tabLabels = new[] { "Home", "Plan", "Trust", "Schedules", "Crew", "Clients", "Status" };
-        var icons = new[] { MaterialIcon.Home, MaterialIcon.Document, MaterialIcon.Crown, MaterialIcon.Calendar,
-            MaterialIcon.Group, MaterialIcon.Person, MaterialIcon.Chart };
         if (pendingMainTab.HasValue)
             selectedMainPage = pendingMainTab.Value switch
             {
@@ -316,42 +308,21 @@ public sealed partial class MainWindow : Window, IDisposable
                 _ => 6,
             };
 
-        var scale = MaterialTheme.Metrics.Scale;
-        var railWidth = Math.Max((DadPresentation.Compact ? 126 : 144) * scale,
-            tabLabels.Concat(new[] { "Settings", "Manage" }).Max(label => MaterialText.Measure(UiText.T(label)).X) + 52 * scale);
-        // Reuse the previous bar/tab identity roots for every retained page control.
-        ImGuiP.PushOverrideID(windowRootId);
+        // Reuse the bar and page roots for retained controls.
         var barRoot = ImGui.GetID("dad-main-tabs");
-        ImGui.PopID();
-        if (!ImGui.BeginTable("dad-main-workspace-layout", 2,
-                ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.NoSavedSettings)) return;
-        ImGui.TableSetupColumn("Navigation", ImGuiTableColumnFlags.WidthFixed, railWidth);
-        ImGui.TableSetupColumn("Workspace", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableNextRow();
-        ImGui.TableNextColumn();
-        if (ImGui.BeginChild("dad-main-navigation", Vector2.Zero, false, ImGuiWindowFlags.AlwaysUseWindowPadding))
-        {
-            ImGuiP.PushOverrideID(barRoot);
-            for (var index = 0; index < tabLabels.Length; index++)
-                if (DadUi.NavigationItem(tabLabels[index], tabLabels[index], icons[index], selectedMainPage == index))
-                    selectedMainPage = index;
-            ImGui.PopID();
-            var manageHeight = ImGui.GetTextLineHeightWithSpacing() + ImGui.GetFrameHeightWithSpacing() + 12 * scale;
-            ImGui.SetCursorPosY(Math.Max(ImGui.GetCursorPosY(), ImGui.GetWindowHeight() - manageHeight - ImGui.GetStyle().WindowPadding.Y));
-            DadUi.Section("Manage");
-            if (DadUi.IconButton("Settings##dad-main-navigation-settings", MaterialIcon.Settings)) plugin.ToggleConfigUi();
-        }
-        ImGui.EndChild();
-        ImGui.TableNextColumn();
+        DrawWorkspaceNavigation(tabLabels, barRoot, windowRootId);
+        DrawConfigurationPersistenceWarning();
         if (ImGui.BeginChild("dad-main-workspace", Vector2.Zero, false, ImGuiWindowFlags.AlwaysUseWindowPadding))
         {
             ImGuiP.PushOverrideID(barRoot);
             var pageRoot = ImGui.GetID(tabLabels[selectedMainPage]);
             ImGui.PopID();
             ImGuiP.PushOverrideID(pageRoot);
+            // The operator panel also keeps the shell's existing actions available from the other workspaces.
+            DrawOperatorPanel(runState, profile, displayRun, windowRootId);
             switch (selectedMainPage)
             {
-                case 0: DrawOverviewTab(runState, profile, windowRootId); break;
+                case 0: DrawOverviewCompact(runState, windowRootId); break;
                 case 1: DrawPresetPlannerTab(characterPool, runState); break;
                 case 2: DrawTrustWorkspace(runState); break;
                 case 3: DrawSchedulesTab(runState); break;
@@ -362,45 +333,73 @@ public sealed partial class MainWindow : Window, IDisposable
             ImGui.PopID();
         }
         ImGui.EndChild();
-        ImGui.EndTable();
     }
 
-    private void DrawShellHeader(
-        Configuration configuration,
-        CharacterConfig profile,
-        DadVisibleRunState runState,
-        DadCharacterPool characterPool,
-        string version)
+    private void DrawWorkspaceNavigation(string[] tabLabels, uint barRoot, uint windowRootId)
     {
-        var scale=MaterialTheme.Metrics.Scale;
-        using var headerFont=UiText.Font(UiFontRole.Body);
-        using var headerGeometry=new MaterialStyleScope();
-        headerGeometry.Style(ImGuiStyleVar.FramePadding,new Vector2(6,4)*scale);
-        var origin=ImGui.GetCursorScreenPos();
-        var logoSize = new Vector2(Math.Max(28 * scale, ImGui.GetTextLineHeight()));
-        DadPresentation.DrawPluginIcon(ImGui.GetWindowDrawList(), origin, origin + logoSize);
-        ImGui.Dummy(logoSize);
+        var scale = MaterialTheme.Metrics.Scale;
+        using var controls = MaterialControls.Push(MaterialControlContext.Toolbar);
+        using var font = UiText.Font(UiFontRole.BodyStrong);
+        ImGuiP.PushOverrideID(barRoot);
+        for (var index = 0; index < tabLabels.Length; index++)
+        {
+            var label = tabLabels[index];
+            var width = DadUi.NavigationWidth(label);
+            if (index > 0) DadUi.SameLineIfFits(width);
+            if (DadUi.NavigationItem(label, selectedMainPage == index, width)) selectedMainPage = index;
+        }
+        ImGui.PopID();
+
+        using var caption = UiText.Font(UiFontRole.Caption);
+        var guideWidth = Math.Max(69, DadUi.ButtonWidth("Guide"));
+        var settingsWidth = Math.Max(79, DadUi.ButtonWidth("Settings"));
+        var moreWidth = Math.Max(75, DadUi.ButtonWidth("More"));
+        var trailingWidth = (guideWidth + settingsWidth + moreWidth) * scale + ImGui.GetStyle().ItemSpacing.X * 2;
+        AlignNextToRight(trailingWidth);
+        if (UiGui.Button("Guide", new Vector2(guideWidth * scale, 0))) plugin.OpenSetupWizard();
+        if (ImGui.IsItemHovered()) UiGui.SetTooltip("Open the seven guided DAD workflows at any time.");
+        DadUi.SameLineIfFits(settingsWidth);
+        if (UiGui.Button("Settings", new Vector2(settingsWidth * scale, 0))) plugin.ToggleConfigUi();
+        DadUi.SameLineIfFits(moreWidth);
+        if (UiGui.Button("More##dad-main-more", new Vector2(moreWidth * scale, 0))) ImGui.OpenPopup("dad-main-more-menu");
+        if (ImGui.BeginPopup("dad-main-more-menu"))
+        {
+            ImGuiP.PushOverrideID(windowRootId);
+            if (DadUi.IconButton("Support on Ko-fi", MaterialIcon.KoFi))
+            {
+                Util.OpenLink(PluginInfo.SupportUrl);
+                ImGui.CloseCurrentPopup();
+            }
+            ImGui.PopID();
+            ImGui.EndPopup();
+        }
+        ImGui.Separator();
+    }
+
+    private static bool AlignNextToRight(float width)
+    {
+        var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+        if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + width > right) return false;
         ImGui.SameLine();
-        ImGui.BeginGroup();
-        using (UiText.Font(UiFontRole.BodyStrong))
-            UiGui.TextUnformatted("DAD");
-        using (UiText.Font(UiFontRole.Caption)) MaterialText.Text(version);
-        ImGui.EndGroup();
-        using var controls=new MaterialStyleScope();
-        controls.Style(ImGuiStyleVar.FramePadding,new Vector2(4,2)*scale);
-        controls.Style(ImGuiStyleVar.ItemSpacing,new Vector2(6,DadPresentation.Compact?5:8)*scale);
-        DadUi.SameLineIfFits(DadUi.BadgeWidth(configuration.RunAsServerDad?"Coordinator":"Client"));
-        DadUi.IconBadge(configuration.RunAsServerDad?"Coordinator":"Client",configuration.RunAsServerDad?MaterialIcon.Crown:MaterialIcon.Person,DadUiTone.Accent);
-        DadUi.SameLineIfFits(DadUi.BadgeWidth(configuration.PluginEnabled?"Enabled":"Paused"));
-        DadUi.Badge(configuration.PluginEnabled?"Enabled":"Paused",configuration.PluginEnabled?DadUiTone.Success:DadUiTone.Neutral);
+        ImGui.SetCursorScreenPos(new Vector2(right - width, ImGui.GetCursorScreenPos().Y));
+        return true;
+    }
+
+    private void DrawShellHeader(DadVisibleRunState runState)
+    {
+        var configuration = plugin.Configuration;
+        var scale = MaterialTheme.Metrics.Scale;
         IReadOnlyList<DadScheduleDefinition> schedules = configuration.Schedules;
         var headerSchedule = EnsureScheduleSelection(schedules);
         var hasActiveSchedule = configuration.ActiveScheduleRun?.IsActive == true;
-        DadUi.SameLineIfFits(MaterialText.Measure(UiText.T("Schedule")).X / scale);
+        ImGui.AlignTextToFramePadding();
         UiGui.TextUnformatted("Schedule");
-        DadUi.SameLineIfFits(220f);
-        ImGui.SetNextItemWidth(MathF.Max(1f, MathF.Min(220f * scale, ImGui.GetContentRegionAvail().X)));
-        if (MaterialText.BeginCombo("##dad-header-schedule", UiText.T(headerSchedule?.DisplayName ?? "(none)")))
+        var preview = headerSchedule?.DisplayName ?? UiText.T("(none)");
+        var comboWidth = Math.Max(218f * scale, MaterialText.Measure(preview).X + ImGui.GetFrameHeight() + ImGui.GetStyle().FramePadding.X * 2);
+        comboWidth = Math.Min(comboWidth, ImGui.GetContentRegionAvail().X);
+        DadUi.SameLineIfFits(comboWidth / scale);
+        ImGui.SetNextItemWidth(MathF.Max(1, comboWidth));
+        if (MaterialText.BeginCombo("##dad-header-schedule", preview))
         {
             foreach (var candidate in schedules)
             {
@@ -417,6 +416,11 @@ public sealed partial class MainWindow : Window, IDisposable
             headerSchedule = schedules.FirstOrDefault(candidate =>
                 string.Equals(candidate.ScheduleId, selectedScheduleId, StringComparison.OrdinalIgnoreCase));
         }
+        if (hasActiveSchedule)
+        {
+            DadUi.SameLineIfFits(DadUi.BadgeWidth("Active"));
+            DadUi.Badge("Active", DadUiTone.Success, stayInline: true);
+        }
         var canRunSchedule = false;
         if (!hasActiveSchedule && !Plugin.IsBusy(runState.VisibleRun) && headerSchedule != null &&
             headerSchedule.Entries.Count > 0 && plugin.SchedulerService.CanRunScheduleHere(headerSchedule))
@@ -424,26 +428,19 @@ public sealed partial class MainWindow : Window, IDisposable
             var knownGroupIds = configuration.PlannerGroups.Select(static group => group.GroupId).ToHashSet(StringComparer.OrdinalIgnoreCase);
             canRunSchedule = headerSchedule.Entries.All(entry => !string.IsNullOrWhiteSpace(entry.GroupId) && knownGroupIds.Contains(entry.GroupId));
         }
-        DadUi.SameLineIfFits(DadUi.ButtonWidth("Run now"));
+        var runWidth = MathF.Ceiling(Math.Max(99, DadUi.ButtonWidth("Run now")) * scale);
+        var cancelWidth = MathF.Ceiling(Math.Max(175, DadUi.ButtonWidth("Cancel active schedule")) * scale);
+        if (ImGui.GetWindowWidth() >= 780 * scale)
+            AlignNextToRight(runWidth + cancelWidth + ImGui.GetStyle().ItemSpacing.X);
         ImGui.BeginDisabled(!canRunSchedule);
-        if (UiGui.SmallButton("Run now##dad-header-schedule-run") && headerSchedule != null)
+        if (UiGui.Button("Run now##dad-header-schedule-run", new Vector2(runWidth, 0)) && headerSchedule != null)
             plugin.StartScheduleRunFromShell(headerSchedule.ScheduleId, dryRun: false, requestedBy: "schedule-ui");
         ImGui.EndDisabled();
-        DadUi.SameLineIfFits(DadUi.ButtonWidth("Cancel active schedule"));
+        DadUi.SameLineIfFits(cancelWidth / scale);
         ImGui.BeginDisabled(!hasActiveSchedule);
-        if (UiGui.SmallButton("Cancel active schedule##dad-header-schedule-cancel"))
+        if (UiGui.Button("Cancel active schedule##dad-header-schedule-cancel", new Vector2(cancelWidth, 0)))
             plugin.CancelScheduleRunFromShell("Schedule cancelled.");
         ImGui.EndDisabled();
-        DadUi.SameLineIfFits(DadUi.IconButtonWidth("Settings"));
-        if (DadUi.IconButton("Settings",MaterialIcon.Settings,DadUiTone.Neutral,new Vector2(0,28*scale))) plugin.ToggleConfigUi();
-        DadUi.SameLineIfFits(DadUi.IconButtonWidth("Guide"));
-        if (DadUi.IconButton("Guide",MaterialIcon.Book,DadUiTone.Neutral,new Vector2(0,28*scale))) plugin.OpenSetupWizard();
-        if (ImGui.IsItemHovered()) UiGui.SetTooltip("Open the seven guided DAD workflows at any time.");
-        DadUi.SameLineIfFits(DadUi.IconButtonWidth("Support on Ko-fi"));
-        if (DadUi.IconButton("Support on Ko-fi",MaterialIcon.Heart,DadUiTone.Neutral,new Vector2(0,28*scale))) Util.OpenLink(PluginInfo.SupportUrl);
-        var bottom=Math.Max(origin.Y+logoSize.Y,ImGui.GetItemRectMax().Y)+6*scale;
-        ImGui.SetCursorScreenPos(new Vector2(origin.X,bottom));
-        ImGui.Separator();
     }
 
     private void DrawAutoPartySetupButton(Configuration configuration)
@@ -473,30 +470,67 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void DrawActiveRunBanner(
         DadVisibleRunState runState,
-        DadRunResult displayRun)
+        CharacterConfig profile,
+        DadRunResult displayRun,
+        uint windowRootId)
     {
-        var activeRun = displayRun;
-        var plannerLocked = IsPlannerLocked(runState);
-        var phase = FormatPhaseForDisplay(activeRun);
-        var module = activeRun.ModuleId == DadModuleId.None ? "No module" : activeRun.ModuleId.ToString();
-        var keyStatus = BuildActiveRunKeyStatus(activeRun);
+        var configuration = plugin.Configuration;
+        var run = displayRun.Status == DadRunStatus.Idle ? GetActiveRun(runState) : displayRun;
+        var scale = MaterialTheme.Metrics.Scale;
+        ImGuiP.PushOverrideID(windowRootId);
+        var runBannerId = ImGui.GetID("dad-active-run-banner");
+        ImGui.PopID();
+        var role = configuration.RunAsServerDad ? "Coordinator" : "Client";
+        DadUi.Badge(role, DadUiTone.Accent, stayInline: true);
+        var enabled = configuration.PluginEnabled;
+        var enabledWidth = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + MaterialText.Measure(UiText.T("DAD enabled")).X;
+        DadUi.SameLineIfFits(enabledWidth / scale);
+        ImGuiP.PushOverrideID(windowRootId);
+        if (UiGui.Checkbox("DAD enabled", ref enabled)) plugin.SetPluginEnabled(enabled, printStatus: false);
+        ImGui.PopID();
 
-        if (DadUi.BeginCard("dad-active-run-banner", plannerLocked ? 82f : 66f))
+        var status = run.Status.ToString();
+        var failed = DadOperatorPhaseText.HasBlockingFailure(run);
+        DadUi.SameLineIfFits(DadUi.BadgeWidth(status));
+        DadUi.Badge(status, failed ? DadUiTone.Warning : run.Status == DadRunStatus.Running ? DadUiTone.Success : DadUiTone.Neutral,
+            stayInline: true);
+        if (ImGui.IsItemHovered()) UiGui.SetTooltip(BuildActiveRunKeyStatus(run));
+        if (run.Status != DadRunStatus.Idle)
         {
-            DrawStateBadge("Phase", phase);
-            ImGui.SameLine();
-            DrawStateBadge("Module", module);
-            ImGui.SameLine();
-            DrawStateBadge("Status", activeRun.Status.ToString());
-            if (plannerLocked)
-            {
-                ImGui.SameLine();
-                if (DadUi.Button("Cancel active run##top-banner", DadUiTone.Danger))
-                    CancelOwnedOperation();
-            }
+            var phase = UiText.T(FormatPhaseForDisplay(run));
+            if (!string.IsNullOrWhiteSpace(run.ActiveTaskName)) phase += $" · {run.ActiveTaskName}";
+            DadUi.SameLineIfFits(MaterialText.Measure(phase).X / scale);
+            UiGui.TextWrappedRaw(phase);
+        }
+        if ((Plugin.IsBusy(runState.LocalRun) || Plugin.IsBusy(runState.AuthorityRun)) && IsPlannerLocked(runState))
+        {
+            var width = MathF.Ceiling(Math.Max(157, DadUi.ButtonWidth("Cancel active run")) * scale);
+            AlignNextToRight(width);
+            ImGuiP.PushOverrideID(runBannerId);
+            if (DadUi.Button("Cancel active run##top-banner", DadUiTone.Danger, new Vector2(width, 0))) CancelOwnedOperation();
+            ImGui.PopID();
+        }
 
-            UiGui.TextWrapped(keyStatus);
-            DadUi.EndCard();
+        if (selectedMainPage == 0)
+        {
+            var total = Math.Max(run.TotalTaskCount, run.RequestedTaskCount);
+            if (total > 0)
+            {
+                DadUi.Caption("Task progress");
+                var counter = $"{run.CompletedTaskCount} / {total}";
+                DadUi.SameLineIfFits(MaterialText.Measure(counter).X / scale);
+                MaterialText.Text(counter);
+                DadUi.SameLineIfFits(132);
+                DadUi.Progress((float)run.CompletedTaskCount / total, 132);
+            }
+            if (failed || run.Status == DadRunStatus.Idle) UiGui.TextWrapped(BuildActiveRunKeyStatus(run));
+            var next = BuildOverviewNextAction(runState, profile, run);
+            if (next == "Monitor duty progress. Runtime authority owns in-duty execution now.")
+                next = "Monitor progress while DAD handles duty execution.";
+            using var caption = UiText.Font(UiFontRole.Caption);
+            if (total > 0 && !failed)
+                DadUi.SameLineIfFits(MaterialText.Measure(UiText.T(next)).X / scale);
+            UiGui.TextDisabled(next);
         }
     }
 
@@ -522,8 +556,20 @@ public sealed partial class MainWindow : Window, IDisposable
         DadUi.EndCard();
     }
 
-    private void DrawOverviewTab(DadVisibleRunState runState, CharacterConfig profile, uint windowRootId)
-        => DrawOverviewCompact(runState, profile, windowRootId);
+    private void DrawOperatorPanel(DadVisibleRunState runState, CharacterConfig profile, DadRunResult displayRun, uint windowRootId)
+    {
+        var minimumHeight = selectedMainPage == 0 ? DadPresentation.Compact ? 126 : 157 : 0;
+        if (!DadUi.BeginCard("dad-home-current-activity", minimumHeight)) return;
+        using (MaterialControls.Push(MaterialControlContext.Toolbar))
+        {
+            DrawActiveRunBanner(runState, profile, displayRun, windowRootId);
+            ImGui.Separator();
+            ImGuiP.PushOverrideID(windowRootId);
+            DrawShellHeader(runState);
+            ImGui.PopID();
+        }
+        DadUi.EndCard();
+    }
 
     private void DrawStatusCurrentActivityDetails(
         DadVisibleRunState runState,
@@ -621,42 +667,14 @@ public sealed partial class MainWindow : Window, IDisposable
         DrawStatusRow("Profile notes", FormatOperatorText(profile.TargetNotes, "(none)"));
     }
 
-    private void DrawHomeCurrentActivity(DadVisibleRunState runState, CharacterConfig profile)
-    {
-        var run = GetActiveRun(runState);
-        DadUi.Heading("Home", string.Empty);
-        if (DadUi.BeginCard("dad-home-current-activity"))
-        {
-            DadUi.Heading("Current Run", string.Empty);
-            DadUi.SameLineIfFits(DadUi.BadgeWidth(run.Status.ToString()));
-            DadUi.Badge(run.Status.ToString(), DadOperatorPhaseText.HasBlockingFailure(run) ? DadUiTone.Warning : DadUiTone.Accent);
-            UiGui.TextWrapped(BuildActiveRunKeyStatus(run));
-            var total = Math.Max(run.TotalTaskCount, run.RequestedTaskCount);
-            if (total > 0)
-            {
-                ImGui.ProgressBar(Math.Clamp((float)run.CompletedTaskCount / total, 0, 1),
-                    new Vector2(-1, 6 * MaterialTheme.Metrics.Scale), string.Empty);
-                DadUi.KeyValue("Task progress", $"{run.CompletedTaskCount}/{total}");
-            }
-            DadUi.KeyValue("Operator phase", FormatPhaseForDisplay(run));
-            DadUi.KeyValue("Next action", BuildOverviewNextAction(runState, profile, run));
-            DadUi.EndCard();
-        }
-    }
-
     private void DrawHomeParticipantCards(DadCharacterPool pool, bool showDetails = true)
         => DrawAccountSummary(pool, showDetails);
 
-    private void DrawOverviewCompact(DadVisibleRunState runState, CharacterConfig profile, uint windowRootId)
+    private void DrawOverviewCompact(DadVisibleRunState runState, uint windowRootId)
     {
         var homeRootId = ImGui.GetID("");
-        DrawHomeCurrentActivity(runState, profile);
-        ImGuiP.PushOverrideID(windowRootId);
-        var enabled=plugin.Configuration.PluginEnabled;
-        if (UiGui.Checkbox("DAD enabled",ref enabled)) plugin.SetPluginEnabled(enabled,printStatus:false);
-        ImGui.PopID();
-        DrawHomeParticipantCards(plugin.CharacterIntelligenceService.CurrentPool);
-        if (!UiGui.CollapsingHeader("Setup, shopping & help###Expert workspaces")) return;
+        DrawAccountSummary(plugin.CharacterIntelligenceService.CurrentPool, showDetails: true, operatorLayout: true);
+        if (!UiGui.CollapsingHeader("Setup, shopping & help###Expert workspaces", centered: true)) return;
         ImGuiP.PushOverrideID(homeRootId);
         var scale=MaterialTheme.Metrics.Scale;
         var settingsWidth=ImGui.GetFrameHeight()+ImGui.GetStyle().ItemInnerSpacing.X+MaterialText.Measure(UiText.T("Allow DAD to automate this character")).X;

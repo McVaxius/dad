@@ -9012,4 +9012,8 @@
   <data name="text_2881" xml:space="preserve"><value>Dalam duty · menunggu selesai</value></data>
   <data name="text_2882" xml:space="preserve"><value>Menyelesaikan entri ini</value></data>
   <data name="text_2883" xml:space="preserve"><value>FrenRider diaktifkan untuk pertempuran</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>Lainnya</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Perintah garis miring terdaftar</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>Pantau progres saat DAD menjalankan tugas.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>Perintah koordinator memerlukan izin ini. Izin ini berlaku untuk panel cepat dan perintah pemuatan karakter yang dikonfigurasi. Hanya perintah garis miring terdaftar satu baris yang diterima. Saat DAD dinonaktifkan atau mode lokal saja aktif, perubahan jarak jauh tetap ditolak.</value></data>
 </root>

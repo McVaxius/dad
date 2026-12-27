@@ -216,10 +216,15 @@ public sealed class DadP1191PerformanceAndCrewUxTests
             source.IndexOf("private void DrawActiveScheduleStatus(", StringComparison.Ordinal)..
             source.IndexOf("private static void DrawScheduleTiming(", StringComparison.Ordinal)];
 
-        var headerDraw = source.IndexOf("DrawShellHeader(configuration, profile, runState, characterPool, version);", StringComparison.Ordinal);
-        var bannerDraw = source.IndexOf("DrawActiveRunBanner(runState, activityDisplay.Run);", StringComparison.Ordinal);
-        var workspaceDraw = source.IndexOf("DrawMainWorkspaceRail(runState, profile, characterPool, activityDisplay.Run, windowRootId);", StringComparison.Ordinal);
-        Assert.True(headerDraw >= 0 && bannerDraw > headerDraw && workspaceDraw > bannerDraw);
+        var navigationDraw = source.IndexOf("DrawWorkspaceNavigation(tabLabels, barRoot, windowRootId);", StringComparison.Ordinal);
+        var panelDraw = source.IndexOf("DrawOperatorPanel(runState, profile, displayRun, windowRootId);", StringComparison.Ordinal);
+        var homeDraw = source.IndexOf("DrawOverviewCompact(runState, windowRootId);", StringComparison.Ordinal);
+        Assert.True(navigationDraw >= 0 && panelDraw > navigationDraw && homeDraw > panelDraw);
+        var panel = source[source.IndexOf("private void DrawOperatorPanel(", StringComparison.Ordinal)..
+            source.IndexOf("private void DrawStatusCurrentActivityDetails(", StringComparison.Ordinal)];
+        var bannerDraw = panel.IndexOf("DrawActiveRunBanner(runState, profile, displayRun, windowRootId);", StringComparison.Ordinal);
+        var scheduleDraw = panel.IndexOf("DrawShellHeader(runState);", StringComparison.Ordinal);
+        Assert.True(bannerDraw >= 0 && scheduleDraw > bannerDraw);
         Assert.Contains("case 3: DrawSchedulesTab(runState)", source, StringComparison.Ordinal);
         Assert.Contains("EnsureScheduleSelection(schedules)", header, StringComparison.Ordinal);
         Assert.Contains("configuration.ActiveScheduleRun?.IsActive == true", header, StringComparison.Ordinal);
@@ -267,7 +272,8 @@ public sealed class DadP1191PerformanceAndCrewUxTests
         Assert.Matches(
             @"if \(UiGui.CollapsingHeader\(""MEMBER SHOPPING & FINAL COMMANDS""\)\)\s+\{\s+var memberSlots = DadShoppingAssociationRules\.ResolveCommonScheduleShopperSlots",
             builder[shoppingEditor..]);
-        Assert.Matches(@"activeScheduleLocked\s+\? DadLevelSeekDisplayState\.None\s+: plugin\.BuildScheduleLevelSeekDisplay\(group, ImGui\.IsItemVisible\(\), ref levelSeekPool\)", editor);
+        Assert.Contains("var rowVisible = ImGui.IsItemVisible();", editor, StringComparison.Ordinal);
+        Assert.Matches(@"activeScheduleLocked\s+\? DadLevelSeekDisplayState\.None\s+: plugin\.BuildScheduleLevelSeekDisplay\(group, rowVisible, ref levelSeekPool\)", editor);
         var entryRows = editor.IndexOf("for (var index = 0; index < schedule.Entries.Count; index++)", StringComparison.Ordinal);
         Assert.True(entryRows >= 0);
         Assert.Contains("groups.ToLookup(static group => group.GroupId, StringComparer.OrdinalIgnoreCase)", editor[..entryRows], StringComparison.Ordinal);

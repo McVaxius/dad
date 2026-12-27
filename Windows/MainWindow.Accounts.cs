@@ -9,15 +9,33 @@ public sealed partial class MainWindow
 {
     private readonly DadRosterEnabledDrafts rosterEnabledDrafts = new();
 
-    private void DrawAccountSummary(DadCharacterPool pool, bool showDetails)
+    private void DrawAccountSummary(DadCharacterPool pool, bool showDetails, bool operatorLayout = false)
     {
         var legacyParticipantCardsId = ImGui.GetID("dad-home-participant-cards");
         var summary = DadAccountSummaryProjection.Build(plugin.PresenceService.BuildSnapshotCopy(),
             pool.PeerTransport.KnownParticipants, DateTime.UtcNow);
-        DadUi.Section("Connected accounts");
+        if (operatorLayout && !DadUi.BeginCard("dad-home-connected-accounts")) return;
+        var count = UiText.F("{0} account(s)", summary.Accounts.Count);
+        if (operatorLayout) DadUi.Heading("Connected accounts", string.Empty);
+        else DadUi.Section("Connected accounts");
         using (UiText.Font(UiFontRole.Caption))
-            MaterialText.TextDisabled(UiText.F("{0} account(s)", summary.Accounts.Count));
+        {
+            if (operatorLayout) AlignNextToRight(MaterialText.Measure(count).X);
+            MaterialText.TextDisabled(count);
+        }
 
+        DrawAccountSummaryRows(summary.Accounts, showDetails, operatorLayout, legacyParticipantCardsId);
+        if (summary.Unidentified.Count > 0)
+        {
+            var coordinators = summary.Unidentified.Count(static participant => participant.WorkerRole == DadWorkerRole.ServerDad || participant.IsAuthority);
+            using var caption = UiText.Font(UiFontRole.Caption);
+            MaterialText.TextDisabled(UiText.F("{0} connection(s) awaiting account identity; {1} coordinator(s).", summary.Unidentified.Count, coordinators));
+        }
+        if (operatorLayout) DadUi.EndCard();
+    }
+
+    private void DrawAccountSummaryRows(IReadOnlyList<DadAccountSummaryRow> accounts, bool showDetails, bool operatorLayout, uint legacyParticipantCardsId)
+    {
         using var controls = MaterialControls.Push(MaterialControlContext.Toolbar);
         using var geometry = new MaterialStyleScope();
         var scale = MaterialTheme.Metrics.Scale;
@@ -30,8 +48,8 @@ public sealed partial class MainWindow
         var summaryMinimum = Math.Max(112 * scale, MaterialText.Measure(UiText.T("Account")).X + 16 * scale)
             + Math.Max(180 * scale, MaterialText.Measure(UiText.T("Current character")).X + 16 * scale)
             + stateWidth + eligibilityWidth + (showDetails ? detailsWidth + 16 * scale : 0);
-        var wide = ImGui.GetContentRegionAvail().X >= Math.Max(640 * scale, summaryMinimum);
-        if (summary.Accounts.Count > 0 && ImGui.BeginTable("dad-account-summary", wide ? (showDetails ? 5 : 4) : 2,
+        var wide = ImGui.GetContentRegionAvail().X >= Math.Max((operatorLayout ? 790 : 640) * scale, summaryMinimum);
+        if (accounts.Count > 0 && ImGui.BeginTable("dad-account-summary", wide ? (showDetails ? 5 : 4) : 2,
                 ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersOuter | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.NoSavedSettings))
         {
             if (wide)
@@ -44,32 +62,43 @@ public sealed partial class MainWindow
                     ImGui.TableSetupColumn(UiText.T("Action"), ImGuiTableColumnFlags.WidthFixed, detailsWidth);
                 UiGui.TableHeadersRow();
             }
-            foreach (var row in summary.Accounts)
+            foreach (var row in accounts)
             {
                 var participant = row.Participant;
                 ImGui.PushID(row.AccountKey.Value);
-                ImGui.TableNextRow();
+                ImGui.TableNextRow(ImGuiTableRowFlags.None,
+                    operatorLayout && wide ? (DadPresentation.Compact ? 36 : 46) * scale : 0);
                 ImGui.TableNextColumn();
                 using (UiText.Font(UiFontRole.BodyStrong))
                     MaterialText.SingleLine(FormatOperatorAccountLabel(participant.ManagedAccountAlias, string.Empty));
                 using (UiText.Font(UiFontRole.Caption))
-                    MaterialText.SingleLine(UiText.T(participant.WorkerRole == DadWorkerRole.ServerDad || participant.IsAuthority
-                        ? "Coordinator" : participant.WorkerRole == DadWorkerRole.ClientDad ? "Client" : "Unknown"));
+                {
+                    var role = UiText.T(participant.WorkerRole == DadWorkerRole.ServerDad || participant.IsAuthority
+                        ? "Coordinator" : participant.WorkerRole == DadWorkerRole.ClientDad ? "Client" : "Unknown");
+                    if (operatorLayout && wide) DadUi.SameLineIfFits(MaterialText.Measure(role).X / scale);
+                    MaterialText.SingleLine(role);
+                }
+                var stale = participant.State == DadParticipantState.Stale || IsParticipantStale(participant);
+                var state = row.HasMultipleLiveSessions ? "Multiple sessions" : stale ? "Stale"
+                    : participant.AutoRetainerBusy ? "AutoRetainer busy" : participant.State.ToString();
+                if (operatorLayout && !wide) MaterialText.SingleLine(UiText.T(state));
                 ImGui.TableNextColumn();
                 MaterialText.SingleLine(row.HasMultipleLiveSessions ? UiText.T("Multiple sessions")
                     : FormatOperatorCharacterKey(participant.ActiveCharacterKey.Value, "(unknown)"));
                 if (!row.HasMultipleLiveSessions && (participant.Character.CurrentJobId.HasValue || participant.Character.CurrentLevel.HasValue))
                 {
                     using var caption = UiText.Font(UiFontRole.Caption);
-                    MaterialText.SingleLine(FormatJobLevelEntry(new JobLevelEntry(participant.Character.CurrentJobId,
-                        participant.Character.CurrentJobAbbrev, participant.Character.CurrentLevel)));
+                    var job = FormatJobLevelEntry(new JobLevelEntry(participant.Character.CurrentJobId,
+                        participant.Character.CurrentJobAbbrev, participant.Character.CurrentLevel));
+                    if (operatorLayout && wide) DadUi.SameLineIfFits(MaterialText.Measure(job).X / scale);
+                    MaterialText.SingleLine(job);
                 }
-                ImGui.TableNextColumn();
-                var stale = participant.State == DadParticipantState.Stale || IsParticipantStale(participant);
-                var state = row.HasMultipleLiveSessions ? "Multiple sessions" : stale ? "Stale"
-                    : participant.AutoRetainerBusy ? "AutoRetainer busy" : participant.State.ToString();
-                MaterialText.SingleLine(UiText.T(state));
-                ImGui.TableNextColumn();
+                if (wide || !operatorLayout)
+                {
+                    ImGui.TableNextColumn();
+                    MaterialText.SingleLine(UiText.T(state));
+                    ImGui.TableNextColumn();
+                }
                 var eligibility = row.HasMultipleLiveSessions ? "Review" : participant.IsEligibleForRun ? "Eligible"
                     : participant.PostArReady ? "Post-AR ready" : "Waiting";
                 ImGui.PushStyleColor(ImGuiCol.Text, row.HasMultipleLiveSessions || !participant.IsEligibleForRun ? DadUi.Warning : DadUi.Success);
@@ -91,12 +120,6 @@ public sealed partial class MainWindow
             ImGui.EndTable();
         }
 
-        if (summary.Unidentified.Count > 0)
-        {
-            var coordinators = summary.Unidentified.Count(static participant => participant.WorkerRole == DadWorkerRole.ServerDad || participant.IsAuthority);
-            using var caption = UiText.Font(UiFontRole.Caption);
-            MaterialText.TextDisabled(UiText.F("{0} connection(s) awaiting account identity; {1} coordinator(s).", summary.Unidentified.Count, coordinators));
-        }
     }
 
     private DadRosterProfileTarget ResolveRosterProfile(DadRosterCharacter character)

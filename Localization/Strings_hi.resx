@@ -9012,4 +9012,8 @@
   <data name="text_2881" xml:space="preserve"><value>ड्यूटी में · पूरा होने की प्रतीक्षा है</value></data>
   <data name="text_2882" xml:space="preserve"><value>यह प्रविष्टि पूरी हो रही है</value></data>
   <data name="text_2883" xml:space="preserve"><value>युद्ध के लिए FrenRider सक्रिय है</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>और विकल्प</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>पंजीकृत स्लैश कमांड</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>DAD के ड्यूटी चलाने के दौरान प्रगति देखें।</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>समन्वयक के कमांड के लिए यह अनुमति ज़रूरी है। यह त्वरित पैनल और चरित्र लोड करने के लिए कॉन्फ़िगर किए गए कमांड पर लागू होती है। केवल एक पंक्ति वाले पंजीकृत स्लैश कमांड स्वीकार होते हैं। DAD बंद होने या केवल स्थानीय मोड में दूरस्थ बदलाव अब भी अस्वीकार होते हैं।</value></data>
 </root>

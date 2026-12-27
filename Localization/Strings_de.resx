@@ -9015,4 +9015,8 @@ Nur</value>
   <data name="text_2881" xml:space="preserve"><value>Im Inhalt · Warten auf Abschluss</value></data>
   <data name="text_2882" xml:space="preserve"><value>Eintrag wird abgeschlossen</value></data>
   <data name="text_2883" xml:space="preserve"><value>FrenRider für den Kampf aktiviert</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>Mehr</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Registrierter Schrägstrichbefehl</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>Beobachte den Fortschritt, während DAD den Inhalt ausführt.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>Koordinatorbefehle erfordern diese Zustimmung. Sie gilt für Schnellbefehle und konfigurierte Befehle beim Laden eines Charakters. Nur einzeilige registrierte Schrägstrichbefehle werden akzeptiert. Bei deaktiviertem DAD oder im Nur-lokal-Modus bleiben Fernänderungen gesperrt.</value></data>
 </root>

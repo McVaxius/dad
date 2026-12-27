@@ -96,13 +96,31 @@ internal static class UiGui
         MaterialText.AddText(dl,new Vector2(x+30*scale,min.Y+(max.Y-min.Y-(MaterialText.RequiresShaping(text)?MaterialText.Measure(text).Y:ImGui.GetTextLineHeight()))*.5f),MaterialCanvas.Color(foreground),text);
         dl.PopClipRect();return clicked;
     }
-    internal static bool Checkbox(string label,ref bool value)
+    internal static bool Checkbox(string label,ref bool value,bool wrap=false)
     {
         var translated=Visible(label);using var height=MaterialText.PushLineHeight(translated);
         var padding=ImGui.GetStyle().FramePadding;var gap=ImGui.GetStyle().ItemInnerSpacing;
         var original=label.Split("##",2)[0];
         var textWidth=MaterialText.Measure(translated).X;
         var reservedWidth=MaterialText.RequiresShaping(translated)?MathF.Ceiling(textWidth)+1:textWidth;
+        var visibleWidth = Math.Max(1, ImGui.GetContentRegionAvail().X - ImGui.GetFrameHeight() - gap.X);
+        if (wrap && Math.Max(ImGui.CalcTextSize(original).X, reservedWidth) > visibleWidth)
+        {
+            var wrappedSize = MaterialText.Measure(translated, wrapWidth: visibleWidth);
+            var foreground = ImGui.GetColorU32(ImGuiCol.Text);
+            ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing,
+                new Vector2(gap.X + visibleWidth - ImGui.CalcTextSize(original).X, gap.Y));
+            ImGui.PushStyleColor(ImGuiCol.Text, Vector4.Zero);
+            var clicked = ImGui.Checkbox(label, ref value);
+            ImGui.PopStyleColor();
+            ImGui.PopStyleVar();
+            MaterialLcars.Feedback(clicked, MaterialUiSoundCue.Toggle);
+            var origin = ImGui.GetItemRectMin() + new Vector2(ImGui.GetFrameHeight() + gap.X, padding.Y);
+            MaterialText.AddText(ImGui.GetWindowDrawList(), origin, foreground, translated, visibleWidth);
+            var extra = origin.Y + wrappedSize.Y + padding.Y - ImGui.GetCursorScreenPos().Y;
+            if (extra > 0) ImGui.Dummy(new Vector2(0, extra));
+            return clicked;
+        }
         MaterialLayout.FitNextItemWidth(0,ImGui.GetFrameHeight()+gap.X+Math.Max(ImGui.CalcTextSize(original).X,reservedWidth));
         ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing,new Vector2(Math.Max(0,gap.X+reservedWidth-ImGui.CalcTextSize(original).X),gap.Y));
         ImGui.PushStyleColor(ImGuiCol.Text,Vector4.Zero);var changed=ImGui.Checkbox(label,ref value);ImGui.PopStyleColor();ImGui.PopStyleVar();MaterialLcars.Feedback(changed,MaterialUiSoundCue.Toggle);
@@ -119,11 +137,11 @@ internal static class UiGui
         var min=ImGui.GetItemRectMin();var p=min+new Vector2(ImGui.GetFrameHeight()+gap.X,MaterialText.RequiresShaping(translated)?(ImGui.GetItemRectMax().Y-min.Y-MaterialText.Measure(translated).Y)*.5f:ImGui.GetStyle().FramePadding.Y);
         Ink(translated,p,min,new Vector2(p.X+MaterialText.Measure(translated).X,ImGui.GetItemRectMax().Y));return changed;
     }
-    internal static bool CollapsingHeader(string label,ImGuiTreeNodeFlags flags=ImGuiTreeNodeFlags.None)
-        => Header(label,flags,MaterialIcon.None);
+    internal static bool CollapsingHeader(string label,ImGuiTreeNodeFlags flags=ImGuiTreeNodeFlags.None,bool centered=false)
+        => Header(label,flags,MaterialIcon.None,centered);
     internal static bool IconCollapsingHeader(string label,MaterialIcon icon,ImGuiTreeNodeFlags flags=ImGuiTreeNodeFlags.None)
         => Header(label,flags,icon);
-    private static bool Header(string label,ImGuiTreeNodeFlags flags,MaterialIcon icon)
+    private static bool Header(string label,ImGuiTreeNodeFlags flags,MaterialIcon icon,bool centered=false)
     {
         var scale=MaterialTheme.Metrics.Scale;var translated=Visible(label);using var height=MaterialText.PushLineHeight(translated);
         using var skin= DadPresentation.IsMaterial ? MaterialSkin.NativeButtonStyle() : default(MaterialStyleScope);
@@ -147,18 +165,23 @@ internal static class UiGui
         MaterialIcons.Draw(open?MaterialIcon.ChevronDown:MaterialIcon.ArrowRight,min+padding,ImGui.GetFontSize(),MaterialTheme.Current.Colors.OnSurface,ImGui.GetStyle().Alpha);
         var origin=min+new Vector2(ImGui.GetFontSize()+padding.X*2,MaterialText.RequiresShaping(translated)?(max.Y-min.Y-MaterialText.Measure(translated).Y)*.5f:padding.Y);
         if (icon!=MaterialIcon.None) MaterialIcons.Draw(icon,new Vector2(origin.X,min.Y+(max.Y-min.Y-20*scale)*.5f),20*scale,MaterialTheme.Current.Colors.OnSurface,ImGui.GetStyle().Alpha);
-        Ink(translated,origin+new Vector2(iconWidth,0),min,max);
-        if (origin.X+iconWidth+MaterialText.Measure(translated).X>max.X && ImGui.IsItemHovered()) MaterialText.SetTooltip(translated);
+        var textWidth = MaterialText.Measure(translated).X;
+        var textX = origin.X + iconWidth;
+        if (centered) textX = Math.Max(textX, (min.X + max.X - textWidth) * .5f);
+        Ink(translated,new Vector2(textX,origin.Y),min,max);
+        if (textX+textWidth>max.X && ImGui.IsItemHovered()) MaterialText.SetTooltip(translated);
         return open;
     }
-    internal static bool TreeNode(string label)
+    internal static bool TreeNode(string label, bool padded = false)
     {
         var translated=Visible(label);
-        if (MaterialText.RequiresShaping(translated)) return MaterialText.TreeNode(label,display:translated);
-        ImGui.PushStyleColor(ImGuiCol.Text,Vector4.Zero);var open=ImGui.TreeNode(label);ImGui.PopStyleColor();
+        var flags = padded ? ImGuiTreeNodeFlags.FramePadding : ImGuiTreeNodeFlags.None;
+        if (MaterialText.RequiresShaping(translated)) return MaterialText.TreeNode(label,flags,display:translated);
+        ImGui.PushStyleColor(ImGuiCol.Text,Vector4.Zero);var open=ImGui.TreeNodeEx(label,flags);ImGui.PopStyleColor();
         var min=ImGui.GetItemRectMin();var max=ImGui.GetItemRectMax();
-        MaterialIcons.Draw(open?MaterialIcon.ChevronDown:MaterialIcon.ArrowRight,min,ImGui.GetFontSize(),MaterialTheme.Current.Colors.OnSurface,ImGui.GetStyle().Alpha);
-        var p=min+new Vector2(ImGui.GetFontSize()+ImGui.GetStyle().FramePadding.X*2,0);
+        var y = padded ? ImGui.GetStyle().FramePadding.Y : 0;
+        MaterialIcons.Draw(open?MaterialIcon.ChevronDown:MaterialIcon.ArrowRight,min+new Vector2(0,y),ImGui.GetFontSize(),MaterialTheme.Current.Colors.OnSurface,ImGui.GetStyle().Alpha);
+        var p=min+new Vector2(ImGui.GetFontSize()+ImGui.GetStyle().FramePadding.X*2,y);
         Ink(Visible(label),p,min,new Vector2(p.X+MaterialText.Measure(Visible(label)).X,max.Y));return open;
     }
     internal static bool BeginTabItem(string label,ImGuiTabItemFlags flags=ImGuiTabItemFlags.None)
@@ -422,7 +445,7 @@ internal static class UiGui
     internal static void Title(string original,string? display=null)
         => TitleWithButtons(original,display,null);
 
-    internal static void TitleWithButtons(string original,string? display,Dalamud.Interface.Windowing.Window? owner)
+    internal static void TitleWithButtons(string original,string? display,Dalamud.Interface.Windowing.Window? owner,bool showPluginIcon=false)
     {
         var translated=display ?? UiText.T(original);
         var brand=original.StartsWith("DAD",StringComparison.Ordinal);
@@ -443,9 +466,15 @@ internal static class UiGui
         var edge=ImGui.GetWindowPos()+new Vector2(Math.Max(0,ImGui.GetWindowSize().X-rightButtons),height);
         var dl=ImGui.GetWindowDrawList();dl.PushClipRect(new Vector2(Math.Min(p.X,edge.X),p.Y),edge,false);
         var background=style.Colors[(int)(ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)?ImGuiCol.TitleBgActive:ImGuiCol.TitleBg)];
-        var brandWidth=brand?fontSize+style.ItemInnerSpacing.X:0;
+        var iconSize = Math.Min(24 * MaterialTheme.Metrics.Scale, height);
+        var brandWidth=showPluginIcon?iconSize+style.ItemInnerSpacing.X:brand?fontSize+style.ItemInnerSpacing.X:0;
         dl.AddRectFilled(p,p+new Vector2(brandWidth+Math.Max(ImGui.CalcTextSize(original).X,MaterialText.Measure(translated).X)*fontSize/ImGui.GetFontSize(),height-style.FramePadding.Y),ImGui.ColorConvertFloat4ToU32(background));
-        if (brand)
+        if (showPluginIcon)
+        {
+            var icon = new Vector2(p.X, ImGui.GetWindowPos().Y + (height - iconSize) * .5f);
+            DadPresentation.DrawPluginIcon(dl, icon, icon + new Vector2(iconSize));
+        }
+        else if (brand)
         {
             Vector2 P(float x,float y) => p+new Vector2(x,y)*fontSize;
             var accent=MaterialTheme.Current.Colors.Primary;

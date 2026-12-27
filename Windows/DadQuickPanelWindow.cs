@@ -23,7 +23,7 @@ public sealed class DadQuickPanelWindow : Window, IDisposable
     private int rejectedCount;
 
     public DadQuickPanelWindow(Plugin plugin)
-        : base("DAD Quick Commands###DadQuickCommands", ImGuiWindowFlags.HorizontalScrollbar)
+        : base("DAD Quick Commands###DadQuickCommands")
     {
         this.plugin = plugin;
         SizeConstraints = new WindowSizeConstraints
@@ -86,77 +86,133 @@ public sealed class DadQuickPanelWindow : Window, IDisposable
         UiGui.TitleWithButtons(WindowName.Split("##",2)[0],null,this);
         ApplyPendingPositionChange();
         var windowRootId = ImGui.GetID("");
-        DadUi.IconHeading("Quick Commands",string.Empty,MaterialIcon.Terminal);
-        if (ImGui.IsItemHovered()) UiGui.SetTooltip("Send one registered slash command through DAD's authenticated coordinator route.");
-
         if (!plugin.Configuration.RunAsServerDad)
         {
-            DrawClientReceiverGate();
+            DrawClientReceiverGate(windowRootId);
             return;
         }
 
         var targets = GetConnectedClientTargets();
-        var validation=ValidateCommand(command,out var submittedCommand);
-        var sendLabel=UiText.F("Send to all ({0})",targets.Count);
-        var sendWidth=UiGui.IconButtonWidth($"Send to all ({targets.Count})",sendLabel);
-        var split=ImGui.GetContentRegionAvail().X>=sendWidth+190*MaterialTheme.Metrics.Scale;
-        ImGui.SetNextItemWidth(split?ImGui.GetContentRegionAvail().X-sendWidth-ImGui.GetStyle().ItemSpacing.X:-1);
-        UiGui.InputText("##dad-quick-command",ref command,256);
-        if (ImGui.IsItemHovered() && !string.IsNullOrWhiteSpace(validation)) UiGui.SetTooltip(validation);
-        validation=ValidateCommand(command,out submittedCommand);
-        if (split) ImGui.SameLine();
-        ImGui.BeginDisabled(targets.Count==0 || !string.IsNullOrWhiteSpace(validation));
+        var scale = MaterialTheme.Metrics.Scale;
+        using var controls = MaterialControls.Push(MaterialControlContext.Toolbar);
+        var spacing = ImGui.GetStyle().ItemSpacing;
+        var sendId = $"Send to all ({targets.Count})";
+        var sendLabel = UiText.F("Send to all ({0})", targets.Count);
+        var sendWidth = MathF.Ceiling(Math.Max(148 * scale, UiGui.IconButtonWidth(sendId, sendLabel)));
+        var inputWidth = ImGui.GetContentRegionAvail().X - sendWidth - spacing.X;
+        var inline = ImGui.GetWindowWidth() > MinimumWindowSize.X * scale && inputWidth >= 210 * scale;
+        DadUi.Caption("Registered slash command");
+        if (ImGui.IsItemHovered())
+            UiGui.SetTooltip("Send one registered slash command through DAD's authenticated coordinator route.");
+        ImGui.SetNextItemWidth(inline ? inputWidth : -1);
+        UiGui.InputText("##dad-quick-command", ref command, 256);
+        var validation = ValidateCommand(command, out var submittedCommand);
+        var invalid = !string.IsNullOrWhiteSpace(validation);
+        if (ImGui.IsItemHovered() && invalid) UiGui.SetTooltip(validation);
+        if (inline) ImGui.SameLine();
+        ImGui.BeginDisabled(targets.Count == 0 || invalid);
         // Preserve the original dynamic English ID while measuring the translated button.
-        if (DadUi.IconButton($"Send to all ({targets.Count})",MaterialIcon.Send,DadUiTone.Accent,new Vector2(split?sendWidth:-1,0),sendLabel)) SendToTargets(targets,submittedCommand);
+        if (DadUi.Button(sendId, DadUiTone.Accent, new Vector2(inline ? sendWidth : -1, 0)))
+            SendToTargets(targets, submittedCommand);
         ImGui.EndDisabled();
-        if (!string.IsNullOrWhiteSpace(validation)) UiGui.TextDisabled(validation);
-        if (DadUi.BeginCard("dad-quick-targets", flat: true))
+        if (invalid && command.Length > 0) UiGui.TextDisabled(validation);
+
+        var width = ImGui.GetContentRegionAvail().X;
+        var height = ImGui.GetContentRegionAvail().Y;
+        var dispatch = UiText.F("{0} queued | {1} accepted | {2} rejected", queuedCount, acceptedCount, rejectedCount)
+            .Replace(" | ", " · ", StringComparison.Ordinal);
+        var status = UiText.T(lastStatus);
+        var padding = DadUi.CardPadding;
+        var innerWidth = Math.Max(1, width - 2 * padding.X);
+        var dispatchHeight = MaterialText.Measure(dispatch, wrapWidth: innerWidth).Y;
+        using (UiText.Font(UiFontRole.Caption))
+            dispatchHeight += MaterialText.Measure(status, wrapWidth: innerWidth).Y;
+        var reservedFooter = MathF.Ceiling(dispatchHeight) + 4 * padding.Y + 3 * spacing.Y;
+
+        if (DadUi.BeginCard("dad-quick-targets"))
         {
-            DadUi.Heading("Connected Client DADs",string.Empty);
-            if (targets.Count==0) UiGui.TextDisabled("No connected Client DADs.");
-            using var targetControls = MaterialTable.PushControls();
-            using var targetRows = MaterialTable.PushTightRows();
-            var targetWidth=targets.Select(target=>MaterialText.Measure(FormatTarget(target)).X).DefaultIfEmpty(0).Max()+2*ImGui.GetStyle().CellPadding.X;
-            var actionWidth=UiGui.IconButtonWidth("Send")+2*ImGui.GetStyle().CellPadding.X;
-            var targetHeight=targets.Count*(ImGui.GetFrameHeight()+2*ImGui.GetStyle().CellPadding.Y)+ImGui.GetStyle().ScrollbarSize;
-            if (targets.Count>0 && ImGui.BeginTable("dad-quick-target-list",2,ImGuiTableFlags.SizingFixedFit|ImGuiTableFlags.RowBg|ImGuiTableFlags.ScrollX|ImGuiTableFlags.NoSavedSettings,new Vector2(0,targetHeight),Math.Max(ImGui.GetContentRegionAvail().X,targetWidth+actionWidth)))
+            var headingY = ImGui.GetCursorScreenPos().Y;
+            DadUi.Heading("Connected Client DADs", string.Empty);
+            if (targets.Count == 0)
+                UiGui.TextDisabled("No connected Client DADs.");
+            else
             {
-                ImGui.TableSetupColumn("Character",ImGuiTableColumnFlags.WidthFixed,targetWidth);
-                ImGui.TableSetupColumn("Send",ImGuiTableColumnFlags.WidthFixed,actionWidth);
-                foreach (var target in targets)
-                {
-                    ImGui.TableNextRow();ImGui.TableNextColumn();MaterialText.Text(FormatTarget(target));
-                    ImGui.TableNextColumn();ImGui.BeginDisabled(!string.IsNullOrWhiteSpace(validation));
-                    ImGuiP.PushOverrideID(windowRootId);
-                    ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new Vector2(ImGui.GetStyle().FramePadding.X,0));
-                    if (UiGui.IconButton($"Send##dad-quick-send-{target.WorkerSessionId.Value}",MaterialIcon.Send)) SendToTargets([target],submittedCommand);
-                    ImGui.PopStyleVar();
-                    ImGui.PopID();
-                    ImGui.EndDisabled();
-                }
-                ImGui.EndTable();
+                var headingHeight = ImGui.GetCursorScreenPos().Y - headingY;
+                DrawTargets(targets, submittedCommand, invalid, windowRootId, height - reservedFooter - headingHeight);
             }
-            DadUi.EndCard(flat: true);
+            DadUi.EndCard();
         }
-        DadUi.Section("Session status");
-        DadUi.KeyValue("Dispatch", $"{queuedCount} queued | {acceptedCount} accepted | {rejectedCount} rejected", 84f);
-        UiGui.TextWrapped(lastStatus);
+        if (DadUi.BeginCard("dad-quick-dispatch"))
+        {
+            var tone = rejectedCount > 0 ? DadUi.Warning : acceptedCount > 0 ? DadUi.Success : DadUi.Muted;
+            ImGui.PushStyleColor(ImGuiCol.Text, tone);
+            UiGui.TextWrappedRaw(dispatch);
+            ImGui.PopStyleColor();
+            using (UiText.Font(UiFontRole.Caption))
+                UiGui.TextWrappedRaw(status);
+            DadUi.EndCard();
+        }
     }
 
-    private void DrawClientReceiverGate()
+    private void DrawTargets(IReadOnlyList<DadParticipantSnapshot> targets, string submittedCommand, bool invalid,
+        uint windowRootId, float availableHeight)
     {
-        DadUi.Section("This Client DAD", "Coordinator commands are rejected unless this existing opt-in is enabled.");
-        var allow = plugin.Configuration.AllowRemoteCommandExecution;
-        if (UiGui.Checkbox("Allow authenticated Coordinator registered commands", ref allow))
-        {
-            plugin.Configuration.AllowRemoteCommandExecution = allow;
-            plugin.Configuration.Save();
-        }
+        using var controls = MaterialControls.Push(MaterialControlContext.Dense);
+        using var targetRows = MaterialTable.PushTightRows();
+        var scale = MaterialTheme.Metrics.Scale;
+        var sendWidth = MathF.Ceiling(Math.Max(75 * scale, DadUi.ButtonWidth("Send") * scale));
+        var rowHeight = MathF.Ceiling(Math.Max((DadPresentation.Compact ? 23 : 26) * scale, ImGui.GetFrameHeight()));
+        var listHeight = Math.Min(targets.Count * rowHeight + 1, Math.Max(1, availableHeight));
+        if (!ImGui.BeginTable("dad-quick-target-list", 2,
+                ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.NoSavedSettings,
+                new Vector2(0, listHeight))) return;
 
-        UiGui.TextWrapped("This existing gate covers quick-panel and configured character-load commands. Only one-line registered slash commands are accepted; DAD disabled or Local-only mode still rejects remote mutation.");
-        DadUi.Badge(
-            allow ? "Receiver opted in" : "Receiver off",
-            allow ? DadUiTone.Success : DadUiTone.Neutral);
+        ImGui.TableSetupColumn("Character", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("Send", ImGuiTableColumnFlags.WidthFixed, sendWidth);
+        foreach (var target in targets)
+        {
+            ImGui.TableNextRow(ImGuiTableRowFlags.None, rowHeight);
+            ImGui.TableNextColumn();
+            MaterialText.SingleLine(FormatTarget(target));
+            ImGui.TableNextColumn();
+            ImGui.BeginDisabled(invalid);
+            ImGuiP.PushOverrideID(windowRootId);
+            if (UiGui.Button($"Send##dad-quick-send-{target.WorkerSessionId.Value}", new Vector2(sendWidth, 0)))
+                SendToTargets([target], submittedCommand);
+            ImGui.PopID();
+            ImGui.EndDisabled();
+        }
+        ImGui.EndTable();
+    }
+
+    private void DrawClientReceiverGate(uint windowRootId)
+    {
+        if (!DadUi.BeginCard("dad-quick-receiver")) return;
+        var allow = plugin.Configuration.AllowRemoteCommandExecution;
+        var status = allow ? "Receiver opted in" : "Receiver off";
+        var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+        DadUi.Heading("This Client DAD", string.Empty);
+        var badgeWidth = DadUi.BadgeWidth(status) * MaterialTheme.Metrics.Scale;
+        if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + badgeWidth <= right)
+        {
+            ImGui.SameLine();
+            ImGui.SetCursorScreenPos(new Vector2(right - badgeWidth, ImGui.GetCursorScreenPos().Y));
+        }
+        DadUi.Badge(status, allow ? DadUiTone.Success : DadUiTone.Neutral, stayInline: true);
+        ImGuiP.PushOverrideID(windowRootId);
+        using (UiText.Font(UiFontRole.Caption))
+        {
+            if (UiGui.Checkbox("Allow authenticated Coordinator registered commands", ref allow, wrap: true))
+            {
+                plugin.Configuration.AllowRemoteCommandExecution = allow;
+                plugin.Configuration.Save();
+            }
+        }
+        ImGui.PopID();
+        ImGui.Separator();
+        using (UiText.Font(UiFontRole.Caption))
+            UiGui.TextWrapped("Coordinator commands require this opt-in. It covers quick-panel and configured character-load commands. Only one-line registered slash commands are accepted. Disabled DAD or Local-only mode still rejects remote mutation.");
+        DadUi.EndCard();
     }
 
     private List<DadParticipantSnapshot> GetConnectedClientTargets()

@@ -9057,4 +9057,8 @@ Bloqueador(es) de lista</value>
   <data name="text_2881" xml:space="preserve"><value>En el deber · esperando a que termine</value></data>
   <data name="text_2882" xml:space="preserve"><value>Finalizando esta entrada</value></data>
   <data name="text_2883" xml:space="preserve"><value>FrenRider activado para el combate</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>Más</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>Comando de barra registrado</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>Supervisa el progreso mientras DAD ejecuta el deber.</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>Los comandos del coordinador requieren este permiso. Se aplica al panel rápido y a los comandos configurados al cargar un personaje. Solo se aceptan comandos de barra registrados de una línea. Con DAD desactivado o en modo solo local, se siguen rechazando los cambios remotos.</value></data>
 </root>

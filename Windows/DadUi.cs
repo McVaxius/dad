@@ -108,9 +108,12 @@ internal static class DadUi
             MutedWrapped(subtitle);
     }
 
+    public static Vector2 CardPadding => new Vector2(MaterialTheme.Current.IsLcars ? 20 : DadPresentation.Compact ? 8 : 12,
+        MaterialTheme.Current.IsLcars ? DadPresentation.Compact ? 10 : 12 : DadPresentation.Compact ? 6 : 10) * MaterialTheme.Metrics.Scale;
+
     public static bool BeginCard(string id, float minimumHeight = 0f, bool flat = false)
     {
-        ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, flat ? Vector2.Zero : new Vector2(MaterialTheme.Current.IsLcars?20:DadPresentation.Compact?8:12,MaterialTheme.Current.IsLcars?(DadPresentation.Compact?10:12):DadPresentation.Compact?6:10)*MaterialTheme.Metrics.Scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, flat ? Vector2.Zero : CardPadding);
         var open = ImGui.BeginTable(
             id,
             1,
@@ -142,51 +145,47 @@ internal static class DadUi
         ImGui.PopStyleVar();
     }
 
-    public static bool NavigationItem(string id, string label, MaterialIcon icon, bool selected)
+    public static float NavigationWidth(string label)
+    {
+        var scale = MaterialTheme.Metrics.Scale;
+        return Math.Max(DadPresentation.Compact ? 46 : 56, MaterialText.Measure(UiText.T(label)).X / scale + 18);
+    }
+
+    public static bool NavigationItem(string label, bool selected, float logicalWidth)
     {
         var scale = MaterialTheme.Metrics.Scale;
         var text = UiText.T(label);
         var size = MaterialText.Measure(text);
-        var height = Math.Max((DadPresentation.Compact ? 32 : 38) * scale, size.Y + 12 * scale);
-        using var skin= DadPresentation.IsMaterial ? MaterialSkin.NativeButtonStyle() : default(MaterialStyleScope);
+        var height = Math.Max((DadPresentation.Compact ? 28 : 40) * scale, size.Y + 10 * scale);
+        var width = MathF.Ceiling(logicalWidth * scale);
+        var colors = MaterialTheme.Current.Colors;
+        var color = selected ? colors.Primary : colors.OnSurfaceVariant;
         using var appearance = new MaterialStyleScope();
-        appearance.Color(ImGuiCol.Text, Vector4.Zero);
-        appearance.Color(ImGuiCol.Header, MaterialTheme.Current.Colors.PrimaryContainer);
-        if (DadPresentation.IsMaterial)
-        {
-            var colors=MaterialTheme.Current.Colors;
-            var fill=selected?colors.Primary:colors.SurfaceContainer;
-            appearance.Color(ImGuiCol.Button,fill);
-            appearance.Color(ImGuiCol.ButtonHovered,MaterialColor.Layer(fill,colors.OnSurface,.08f));
-            appearance.Color(ImGuiCol.ButtonActive,MaterialColor.Layer(fill,colors.OnSurface,.14f));
-            appearance.Color(ImGuiCol.Header,Vector4.Zero);
-            appearance.Color(ImGuiCol.HeaderHovered,Vector4.Zero);
-            appearance.Color(ImGuiCol.HeaderActive,Vector4.Zero);
-        }
-        var clicked = ImGui.Selectable(id, selected, ImGuiSelectableFlags.None,
-            new Vector2(Math.Max(1, ImGui.GetContentRegionAvail().X), height));
+        appearance.Color(ImGuiCol.Text, color);
+        appearance.Color(ImGuiCol.Header, Vector4.Zero);
+        appearance.Style(ImGuiStyleVar.SelectableTextAlign, new Vector2(.5f, .5f));
+        var clicked = MaterialText.Selectable(label, selected, size: new Vector2(width, height), display: text);
         var min = ImGui.GetItemRectMin();
         var max = ImGui.GetItemRectMax();
-        var color = selected ? MaterialTheme.Current.Colors.Primary : MaterialTheme.Current.Colors.OnSurfaceVariant;
-        var draw = ImGui.GetWindowDrawList();
-        if (DadPresentation.IsMaterial)
-        {
-            MaterialSkin.PaintButton(min,max,ImGui.GetStyle().Alpha);
-            color=selected?MaterialTheme.Current.Colors.OnPrimary:MaterialTheme.Current.Colors.OnSurfaceVariant;
-        }
-        if (MaterialTheme.Current.IsLcars)
-        {
-            if (selected) draw.AddRectFilled(min, max, MaterialCanvas.Color(MaterialLcars.Lilac), 6 * scale);
-            else draw.AddRect(min, max, MaterialCanvas.Color(MaterialLcars.Lilac), 6 * scale);
-            color = selected ? MaterialLcars.Background : MaterialLcars.Text;
-        }
+        if (selected || clicked)
+            ImGui.GetWindowDrawList().AddRectFilled(new Vector2(min.X + 4 * scale, max.Y - 3 * scale),
+                new Vector2(max.X - 4 * scale, max.Y), ImGui.GetColorU32(ImGuiCol.Text), scale);
         MaterialLcars.Feedback(clicked);
-        draw.PushClipRect(min, max, true);
-        MaterialIcons.Draw(icon, min + new Vector2(8 * scale, (height - 20 * scale) * .5f), 20 * scale, color, ImGui.GetStyle().Alpha);
-        MaterialText.AddText(draw, min + new Vector2(36 * scale, (height - size.Y) * .5f),
-            MaterialCanvas.Color(WithAlpha(color, color.W * ImGui.GetStyle().Alpha)), text);
-        draw.PopClipRect();
         return clicked;
+    }
+
+    public static void Progress(float fraction, float logicalWidth)
+    {
+        var scale = MaterialTheme.Metrics.Scale;
+        var width = Math.Max(1, Math.Min(logicalWidth * scale, ImGui.GetContentRegionAvail().X));
+        var lineHeight = ImGui.GetTextLineHeight();
+        ImGui.Dummy(new Vector2(width, lineHeight));
+        var start = ImGui.GetItemRectMin() + new Vector2(0, (lineHeight - 6 * scale) * .5f);
+        var draw = ImGui.GetWindowDrawList();
+        draw.AddRectFilled(start, start + new Vector2(width, 6 * scale), ImGui.GetColorU32(ImGuiCol.FrameBg), 3 * scale);
+        var filled = Math.Clamp(fraction, 0, 1) * width;
+        if (filled > 0)
+            draw.AddRectFilled(start, start + new Vector2(filled, 6 * scale), ImGui.GetColorU32(ImGuiCol.PlotHistogram), 3 * scale);
     }
 
     public static void Badge(string text,DadUiTone tone=DadUiTone.Neutral,bool stayInline=false)

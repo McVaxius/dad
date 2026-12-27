@@ -9013,4 +9013,8 @@
   <data name="text_2881" xml:space="preserve"><value>コンテンツ中 · 完了を待機中</value></data>
   <data name="text_2882" xml:space="preserve"><value>この項目を終了処理中</value></data>
   <data name="text_2883" xml:space="preserve"><value>戦闘用に FrenRider を有効化済み</value></data>
+  <data name="ui_layout_more" xml:space="preserve"><value>その他</value></data>
+  <data name="ui_layout_registered_slash_command" xml:space="preserve"><value>登録済みスラッシュコマンド</value></data>
+  <data name="ui_layout_monitor_duty" xml:space="preserve"><value>DAD がコンテンツを実行している間、進行状況を確認します。</value></data>
+  <data name="ui_layout_client_command_gate" xml:space="preserve"><value>コーディネーターのコマンドにはこの許可が必要です。クイックパネルと設定済みのキャラクター読み込み時のコマンドに適用されます。登録済みの1行のスラッシュコマンドのみ受け付けます。DAD が無効、またはローカル専用モードの場合は、引き続きリモートでの変更を拒否します。</value></data>
 </root>

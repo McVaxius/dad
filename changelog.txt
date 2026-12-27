@@ -1,3 +1,9 @@
+2026-12-26 - 2.2.0.1 - Coordinator Home, Mini and Quick Commands
+
+- **Updated Coordinator Home.** Navigation, operator controls, and account details use the available width.
+- **Updated Mini Status.** The run summary sits above controls that stay available while the list scrolls.
+- **Updated Quick Commands.** Coordinator and Client actions are grouped by purpose.
+
 ## 2026-12-26 - 2.2.0.0 - Combat setup guidance
 
 - **Updated combat setup.** The Dependencies window opens the Dalamud installer for God Mod Companion when a combat provider is missing.
