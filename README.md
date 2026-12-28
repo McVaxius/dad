@@ -1,5 +1,12 @@
 # DAD
 
+### Daily rotation planning foundation (backend only)
+
+The opt-in policy/evidence models and pure planner, timing ledger and occurrence rules are documented in
+[DAILY_ROTATION_CORE.md](DAILY_ROTATION_CORE.md). This is a backend foundation, not a live scheduling feature:
+there is no UI, saved-configuration migration, automatic preset replacement or scheduler activation in this change.
+No duration or account defaults are seeded; hosts must supply reviewed evidence and user estimates.
+
 ### Global pre-duty repair routes
 
 Open `/dad config` > **Safety & Finish** > **Pre-duty repair** on the run coordinator.
