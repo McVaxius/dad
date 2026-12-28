@@ -67,6 +67,7 @@ public sealed record DadRotationCharacter
     public int Level { get; init; }
     public decimal ExperienceProgress { get; init; }
     public DadRotationRole Role { get; init; }
+    /// <summary>Time of the combined roster/eligibility/reward observation; must fall in RewardResetUtc's cycle.</summary>
     public DateTimeOffset ObservedUtc { get; init; }
     public DateTimeOffset RewardResetUtc { get; init; }
     public HashSet<uint> EligibleRoulettes { get; init; } = [];

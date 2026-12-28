@@ -311,4 +311,92 @@ public sealed class DadRotationPlanningTests
         };
         Assert.False(Plan(f).Valid); Assert.Empty(Plan(f).Entries);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LateIdleAdmissionCannotSpendTheEarlierConfiguredWindow(bool optional)
+    {
+        var f = Fixture();
+        if (optional) f = f with { Policy = f.Policy with { Roulettes = [f.Policy.Roulettes[0] with
+            { Allocation = DadRotationAllocation.RemainingBudget }] } };
+        var late = f.Window.FinishUtc.AddSeconds(-30);
+        Assert.Equal(DadRotationOccurrenceAction.Wait,
+            DadRotationOccurrenceRules.Evaluate(f.Policy, "late-idle", f.Window, null, Now, false).Action);
+        Assert.Equal(DadRotationOccurrenceAction.Prepare,
+            DadRotationOccurrenceRules.Evaluate(f.Policy, "late-idle", f.Window, null, late, true).Action);
+        var plan = DadRotationPlanner.Plan(f.Policy, f.Window, f.Characters, f.Capabilities, [], late, TimeSpan.FromHours(2));
+        Assert.Empty(plan.Entries);
+        Assert.Equal(optional, plan.Valid);
+        if (optional)
+        {
+            Assert.Equal(2, plan.BudgetExcludedGroups);
+            Assert.Equal(TimeSpan.FromSeconds(30), plan.UnusedBudget);
+            Assert.Equal(late, plan.BudgetedFinishUtc);
+            Assert.Equal(late, plan.ForecastFinishUtc);
+        }
+    }
+
+    [Theory]
+    [InlineData(-60)]
+    [InlineData(0)]
+    [InlineData(60)]
+    [InlineData(1020)]
+    public void FinishEstimatesUseLaterOfConfiguredStartAndPlanningTime(int elapsedSeconds)
+    {
+        var f = Fixture();
+        var now = Now.AddSeconds(elapsedSeconds);
+        f = f with { Characters = f.Characters.Select(c => c with { ObservedUtc = now }).ToArray() };
+        var plan = DadRotationPlanner.Plan(f.Policy, f.Window, f.Characters, f.Capabilities, [], now, TimeSpan.FromHours(2));
+        var effectiveStart = now > f.Window.StartUtc ? now : f.Window.StartUtc;
+        Assert.True(plan.Valid, string.Join(";", plan.Errors)); Assert.Equal(2, plan.Entries.Count);
+        Assert.Equal(effectiveStart.AddSeconds(180), plan.BudgetedFinishUtc);
+        Assert.Equal(effectiveStart.AddSeconds(180), plan.ForecastFinishUtc);
+        Assert.Equal(f.Window.FinishUtc - effectiveStart - TimeSpan.FromSeconds(180), plan.UnusedBudget);
+    }
+
+    [Fact]
+    public void LateAdmissionPreservesReserveAndTransitionAllowance()
+    {
+        var f = Fixture();
+        f = f with { Window = f.Window with { Reserve = TimeSpan.FromSeconds(100), ExtraTransition = TimeSpan.FromSeconds(10) } };
+        var late = f.Window.FinishUtc.AddSeconds(-300);
+        var plan = DadRotationPlanner.Plan(f.Policy, f.Window, f.Characters, f.Capabilities, [], late, TimeSpan.FromHours(2));
+        Assert.True(plan.Valid); Assert.Equal(2, plan.Entries.Count); Assert.Equal(TimeSpan.Zero, plan.UnusedBudget);
+        Assert.Equal(f.Window.FinishUtc - f.Window.Reserve, plan.BudgetedFinishUtc);
+        Assert.Equal(plan.BudgetedFinishUtc, plan.ForecastFinishUtc);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(-30, 31)]
+    public void ExpiredOrReservedRemainderCannotAdmitEvenAnEmptyPlan(int afterFinishSeconds, int reserveSeconds)
+    {
+        var f = Fixture();
+        f = f with { Window = f.Window with { Reserve = TimeSpan.FromSeconds(reserveSeconds) },
+            Characters = f.Characters.Select(c => c with { Level = 80 }).ToArray() };
+        var plan = DadRotationPlanner.Plan(f.Policy, f.Window, f.Characters, f.Capabilities, [],
+            f.Window.FinishUtc.AddSeconds(afterFinishSeconds), TimeSpan.FromHours(2));
+        Assert.False(plan.Valid); Assert.Empty(plan.Entries);
+        Assert.Null(plan.BudgetedFinishUtc); Assert.Null(plan.ForecastFinishUtc);
+    }
+
+    [Theory]
+    [InlineData(-60, false)]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    public void RewardSnapshotMustBeObservedWithinItsClaimedResetCycle(int secondsAfterReset, bool valid)
+    {
+        var f = Fixture();
+        var observationTime = f.Window.RewardResetUtc.AddSeconds(secondsAfterReset);
+        // The cycle label is current in every case; relabeling pre-reset evidence must not authorize work.
+        f = f with { Characters = f.Characters.Select(c => c with { ObservedUtc = observationTime }).ToArray() };
+        var restored = JsonSerializer.Deserialize<DadRotationCharacter[]>(JsonSerializer.Serialize(f.Characters))!;
+        var plan = Plan(f with { Characters = restored });
+        Assert.Equal(valid, plan.Valid);
+        if (valid) Assert.Equal(2, plan.Entries.Count);
+        else Assert.Empty(plan.Entries);
+    }
 }

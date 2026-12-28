@@ -21,6 +21,12 @@ means a daily reward is available. Fixed helpers need fresh identity/eligibility
 status does not suppress unfinished rotators. Scope and account identifiers use ordinal, case-sensitive equality;
 the host must provide canonical roster keys. This change contains no personal accounts, routes or timings.
 
+`ObservedUtc` is the timestamp of this combined roster/eligibility/reward snapshot, not merely a cache-read time.
+It must be at or after the reset boundary it claims and no later than planning time, as well as within the evidence
+age limit. Relabeling a pre-reset snapshot with a new `RewardResetUtc` cannot make it eligible. There is no provider
+adapter in this draft that reuses older roster evidence with a separately refreshed reward observation. Such an
+adapter must add independently validated timestamps instead of relabeling or retimestamping old reward data.
+
 ## Pure grouping and allocation
 
 `DadRotationPlanner.Plan` has no IO or execution side effects. It groups only characters with a common data
@@ -38,7 +44,12 @@ optional costs include an explicit extra transition allowance; the configured re
 The supplied preset duration must already cover the host's intended setup/login/party/queue/duty/cleanup scope.
 Do not double-count setup in both that duration and the additional transition allowance.
 
-The resolved window has UTC start/finish/reset boundaries. Forecast and admission finishes are separate outputs;
+The resolved window has UTC start/finish/reset boundaries. Admission uses the later of its configured start and
+the supplied planning/admission `now`, including after waiting for idle workers. Only the time remaining from that
+instant to the deadline, less the reserve, is available. Both finish estimates start at that same effective instant;
+at/after the deadline or with less time left than the reserve the plan is invalid, even if it would otherwise be empty.
+Planning before the configured start remains a preview from that future start, not permission to start early.
+Forecast and admission finishes are separate outputs;
 the finish excludes the reserved idle margin. Candidate IDs are deterministic and policy-bound, with length-prefixed
 account/character/job fields; they are identifiers, not authorization or a substitute for occurrence persistence.
 The host must deep-copy or freeze an accepted plan before asynchronous execution; the core does not mutate inputs.
@@ -92,3 +103,7 @@ Synthetic tests cover role-derived groups, multiple rotators and a single-rotato
 order, helper reuse, daily/goal handling, rejected evidence, whole-preset budgets/reserves/transitions, strict optional
 priority, deterministic IDs, nonmutation, timing learning/limits, persistence and reset/DST rules. These tests are
 not proof of live-game behavior or an integrated daily scheduler. No public UI or live test is claimed.
+
+Review regressions also cover late admission following an idle wait, insufficient remaining required/optional
+budget, actual-start finish estimates, reserve/transition preservation, an expired empty plan, and combined reward
+snapshots just before/at/after their claimed reset boundary (including JSON persistence).

@@ -16,24 +16,26 @@ public static class DadRotationPlanner
         var entries = new List<DadRotationPlanEntry>();
         var omitted = 0;
         var excluded = 0;
+        // Waiting for idle workers must not leave the original, larger budget available.
+        var admissionStart = now > window.StartUtc ? now : window.StartUtc;
         DadRotationPlan Result(TimeSpan unused = default) => new()
         {
             PolicyId = policy.PolicyId, RewardResetUtc = window.RewardResetUtc,
             Errors = errors.Distinct(StringComparer.Ordinal).ToArray(),
             Entries = errors.Count == 0 ? entries.ToArray() : [],
             OmittedGroups = omitted, BudgetExcludedGroups = excluded, UnusedBudget = unused,
-            BudgetedFinishUtc = errors.Count == 0 ? window.StartUtc + Sum(entries.Select(e => e.BudgetCost)) : null,
-            ForecastFinishUtc = errors.Count == 0 ? window.StartUtc + Sum(entries.Select(e => e.ForecastCost)) : null,
+            BudgetedFinishUtc = errors.Count == 0 ? admissionStart + Sum(entries.Select(e => e.BudgetCost)) : null,
+            ForecastFinishUtc = errors.Count == 0 ? admissionStart + Sum(entries.Select(e => e.ForecastCost)) : null,
         };
 
         if (policy.PolicyId == Guid.Empty || policy.Accounts.Count is < 1 or > 24 ||
             policy.Roulettes.Count is < 1 or > 64 || characters.Count > 10000 || capabilities.Count > 256 || timings.Count > 10000)
             errors.Add("Missing identity or invalid bounded policy/snapshot size.");
         if (maximumEvidenceAge <= TimeSpan.Zero || maximumEvidenceAge > TimeSpan.FromDays(7) ||
-            window.FinishUtc <= window.StartUtc || window.FinishUtc - window.StartUtc > TimeSpan.FromDays(7) ||
+            window.FinishUtc <= admissionStart || window.FinishUtc - window.StartUtc > TimeSpan.FromDays(7) ||
             window.RewardResetUtc > window.StartUtc || window.RewardResetUtc > now ||
             window.Reserve < TimeSpan.Zero || window.ExtraTransition < TimeSpan.Zero ||
-            window.Reserve > window.FinishUtc - window.StartUtc || window.ExtraTransition > TimeSpan.FromDays(1))
+            window.Reserve > window.FinishUtc - admissionStart || window.ExtraTransition > TimeSpan.FromDays(1))
             errors.Add("Invalid resolved window, reward cycle, reserve, transition or evidence freshness.");
         if (policy.Accounts.Any(a => string.IsNullOrWhiteSpace(a.AccountKey) || !Enum.IsDefined(a.Participation)) ||
             policy.Accounts.Select(a => a.AccountKey).Distinct(StringComparer.Ordinal).Count() != policy.Accounts.Count)
@@ -158,7 +160,7 @@ public static class DadRotationPlanner
         }
         if (errors.Count != 0) return Result();
 
-        var remaining = window.FinishUtc - window.StartUtc - window.Reserve;
+        var remaining = window.FinishUtc - admissionStart - window.Reserve;
         var optionalFull = false;
         try
         {
@@ -203,7 +205,7 @@ public static class DadRotationPlanner
         => c.JobId > 0 && c.Level > 0 && c.ExperienceProgress is >= 0 and < 1 && Enum.IsDefined(c.Role) &&
            !string.IsNullOrWhiteSpace(c.CharacterKey) && !string.IsNullOrWhiteSpace(c.DataCenter) &&
            !string.IsNullOrWhiteSpace(c.World) && c.ObservedUtc <= now && now - c.ObservedUtc <= age &&
-           c.RewardResetUtc == w.RewardResetUtc;
+           c.RewardResetUtc == w.RewardResetUtc && c.ObservedUtc >= c.RewardResetUtc;
     private static IOrderedEnumerable<DadRotationCharacter> Sort(IEnumerable<DadRotationCharacter> rows, bool ascending)
         => (ascending ? rows.OrderBy(c => c.Level).ThenBy(c => c.ExperienceProgress)
             : rows.OrderByDescending(c => c.Level).ThenByDescending(c => c.ExperienceProgress))
