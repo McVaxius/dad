@@ -930,6 +930,9 @@ ID to distinguish the running DLL from an older build. Review reports for person
 - Before blocking, a scheduled premade duty or daily roulette may make **one additional attempt per entry/repeat**
   when the exact queue leader proves an exit without matching `DutyCompleted` after the ten-second grace period.
   This is not a generic timeout retry. The failed attempt remains failed and does not increment completed entries.
+  An accepted planner handoff is recognized even if the schedule tick still reports `WaitingForScheduler`.
+  Recovery validates the exact frozen request, job, schedule run/revision, entry, group, index and repeat before
+  projecting that boundary for the existing teardown checks; it does not advance or rewrite schedule bookkeeping.
   Before releasing the failed run, DAD uses guarded Slot1 disband plus exact follower leave/solo proof on every slot;
   failed cleanup or a five-minute teardown deadline blocks recovery. Thus a satisfied level/daily preflight can skip
   safely without leaving the previous party behind. Ordinary skips do not disband unrelated parties.

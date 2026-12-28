@@ -14,6 +14,7 @@ public sealed partial class DadCoordinatorService
     private readonly Configuration configuration;
     private DadGatherPlanProbe? gatherDispatchProbe;
     private DadGatherPlanProbe? gatherCompletionProbe;
+    private Func<string, DadScheduleRunState?>? acceptedDutyExitBoundaryProvider;
     private string gatherProbeRunId = string.Empty;
     private readonly ConfigManager configManager;
     private readonly DadCharacterIntelligenceService characterIntelligenceService;
@@ -3571,6 +3572,9 @@ public sealed partial class DadCoordinatorService
         };
     }
 
+    internal void ConfigureAcceptedDutyExitBoundary(Func<string, DadScheduleRunState?> provider)
+        => acceptedDutyExitBoundaryProvider = provider ?? throw new ArgumentNullException(nameof(provider));
+
     private bool TryBeginDutyExitRetryTeardown(DadRunStepResultDto result)
     {
         if (activePlan == null || activeSlotManifest == null || result.TimedOut)
@@ -3581,7 +3585,8 @@ public sealed partial class DadCoordinatorService
         if (candidate.ScheduleFailureKind == DadScheduleFailureKind.None)
             candidate.ScheduleFailureKind = DadScheduleFailureKind.EntryTerminalFailure;
         candidate.CompletedAtUtc = DadClock.UtcNow;
-        if (!DadScheduleDutyExitRetryRules.RequiresPartyTeardownBeforeRetry(configuration.ActiveScheduleRun, candidate))
+        var boundary = acceptedDutyExitBoundaryProvider?.Invoke(candidate.RequestId) ?? configuration.ActiveScheduleRun;
+        if (!DadScheduleDutyExitRetryRules.RequiresPartyTeardownBeforeRetry(boundary, candidate))
             return false;
 
         pendingDutyExitFailure = new(DadRunStatus.PartialFailure, result.Summary,
