@@ -1,3 +1,7 @@
+2026-12-28 - 2.2.0.3 - Daily Rotation planning core
+
+- **Added the Daily Rotation planning core.** The backend calculates candidate parties, roulette order, and time budgets using roster and daily reward evidence.
+
 2026-12-28 - 2.2.0.2 - Scheduled roulette retry
 
 - **Fixed scheduled roulette retries after an early duty exit.** DAD can finish party cleanup and continue the existing retry when a run exits before the scheduler records its handoff.
