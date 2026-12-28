@@ -14,6 +14,90 @@ namespace dad.Tests;
 
 public sealed class DadDutyExitRetryTeardownRuntimeTests
 {
+    [Theory]
+    [InlineData("matched")]
+    [InlineData("job")]
+    [InlineData("schedule-run")]
+    [InlineData("entry")]
+    [InlineData("revision")]
+    [InlineData("request")]
+    [InlineData("not-started")]
+    [InlineData("dry-run")]
+    [InlineData("cancelled")]
+    [InlineData("pending-restart")]
+    [InlineData("disabled")]
+    [InlineData("client-role")]
+    [InlineData("repeat")]
+    public void AcceptedPlannerHandoffStillSettlesTeardownBeforeScheduleBookkeepingCatchesUp(string scenario)
+    {
+        var coordinator = Fixture(allTeardownsSucceeded: true);
+        var config = (DadRuntime::dad.Configuration)Get(coordinator, "configuration")!;
+        config.PluginEnabled = true;
+        var run = coordinator.CurrentResult;
+        run.Request!.RequestId = run.RequestId;
+        config.ActiveScheduleRun = new()
+        {
+            RunId = "schedule-run", ScheduleId = "schedule", ScheduleRevisionAtStart = 1,
+            Status = M.DadScheduleRunStatus.Running, Phase = M.DadScheduleRunPhase.WaitingForScheduler,
+            ActiveSchedulerJobId = "job", CurrentEntryId = "entry", CurrentGroupId = "group",
+            CurrentEntryIndex = 0,
+        };
+        config.Schedules.Add(new()
+        {
+            ScheduleId = "schedule", Revision = 1,
+            Entries = [new() { EntryId = "entry", GroupId = "group" }],
+        });
+        var log = DispatchProxy.Create<IPluginLog, DadScheduleDutyExitRetryRuntimeTests.QuietLog>();
+        var liveState = config.ActiveScheduleRun.Clone();
+        var scheduler = new DadRuntime::dad.Services.DadSchedulerService(
+            config, null!, null!, null!, null!, null!, null!, null!, log);
+        // Simulate admission after construction, not a persisted run at plugin load.
+        config.ActiveScheduleRun = liveState;
+        Set(scheduler, "currentState", new M.DadSchedulerPresetState
+        {
+            SchedulerRunId = "takeover", JobId = "job", GroupId = "group",
+            ScheduleId = "schedule", ScheduleRunId = "schedule-run", ScheduleEntryId = "entry",
+            ScheduleEntryIndex = 0, ScheduleRepeatIteration = 1, Phase = M.DadSchedulerPresetPhase.StartedPlanner,
+            PlannerStarted = true, PlannerRequestId = run.RequestId,
+        });
+        Set(scheduler, "frozenPlannerRequest", run.Request!.Clone());
+        var handlers = typeof(Coordinator).Assembly.GetType("dad.Services.DadRuntimeHandlers")!;
+        handlers.GetMethod("ConfigureScheduledRunCancellation", BindingFlags.NonPublic | BindingFlags.Static)!
+            .Invoke(null, [scheduler, coordinator]);
+
+        var handoff = (M.DadSchedulerPresetState)Get(scheduler, "currentState")!;
+        switch (scenario)
+        {
+            case "job": handoff.JobId = "other-job"; break;
+            case "schedule-run": handoff.ScheduleRunId = "other-run"; break;
+            case "entry": handoff.ScheduleEntryId = "other-entry"; break;
+            case "revision": config.Schedules[0].Revision++; break;
+            case "request": handoff.PlannerRequestId = "other-request"; break;
+            case "not-started": handoff.PlannerStarted = false; break;
+            case "dry-run": handoff.DryRun = true; break;
+            case "cancelled": config.ActiveScheduleRun.Status = M.DadScheduleRunStatus.Cancelled; break;
+            case "pending-restart": config.ActiveScheduleRun.PartialFailureRestartPendingSinceUtc = DateTime.UtcNow; break;
+            case "disabled": config.PluginEnabled = false; break;
+            case "client-role": config.RunAsServerDad = false; break;
+            case "repeat": handoff.ScheduleRepeatIteration = 2; break;
+        }
+
+        if (scenario != "matched")
+        {
+            Assert.False((bool)Invoke(coordinator, "TryBeginDutyExitRetryTeardown", new M.DadRunStepResultDto())!);
+            Assert.Null(Get(coordinator, "pendingDutyExitFailure"));
+            Assert.False((bool)Get(coordinator, "successfulPartyBoundarySettled")!);
+            return;
+        }
+
+        Assert.True((bool)Invoke(coordinator, "TryBeginDutyExitRetryTeardown", new M.DadRunStepResultDto())!);
+        Assert.True((bool)Get(coordinator, "successfulPartyBoundarySettled")!);
+        Assert.NotNull(Get(coordinator, "pendingDutyExitFailure"));
+        Assert.Equal(M.DadScheduleRunPhase.WaitingForScheduler, config.ActiveScheduleRun.Phase);
+        Assert.Empty(config.ActiveScheduleRun.ActivePlannerRequestId);
+        Assert.Equal("schedule-run", config.ActiveScheduleRun.RunId);
+    }
+
     [Fact]
     public void RealCoordinatorSettlesAllFourTeardownsBeforePublishingRetryEvidence()
     {

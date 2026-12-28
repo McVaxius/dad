@@ -4,6 +4,41 @@ namespace dad.Services;
 
 public sealed partial class DadSchedulerService
 {
+    // Coordinator updates can observe a terminal planner result before the next
+    // scheduler tick records the StartedPlanner handoff. Project that exact live
+    // handoff for recovery checks only; do not advance or rewrite schedule state.
+    internal DadScheduleRunState? ResolveAcceptedDutyExitBoundary(string plannerRequestId)
+    {
+        var state = configuration.ActiveScheduleRun;
+        var handoff = currentState;
+        if (!configuration.PluginEnabled || !configuration.RunAsServerDad ||
+            state is not { IsActive: true, DryRun: false, Phase: DadScheduleRunPhase.WaitingForScheduler } ||
+            state.PartialFailureRestartPendingSinceUtc != null || state.DutyExitRetryPendingSinceUtc != null ||
+            handoff.DryRun || !handoff.PlannerStarted || handoff.Phase != DadSchedulerPresetPhase.StartedPlanner ||
+            levelingOperation != null || string.IsNullOrWhiteSpace(plannerRequestId) ||
+            string.IsNullOrWhiteSpace(state.RunId) || string.IsNullOrWhiteSpace(state.ActiveSchedulerJobId) ||
+            string.IsNullOrWhiteSpace(handoff.SchedulerRunId) ||
+            handoff.PlannerRequestId != plannerRequestId || frozenPlannerRequest?.RequestId != plannerRequestId ||
+            handoff.JobId != state.ActiveSchedulerJobId || handoff.ScheduleRunId != state.RunId ||
+            handoff.ScheduleId != state.ScheduleId || handoff.ScheduleEntryId != state.CurrentEntryId ||
+            handoff.GroupId != state.CurrentGroupId || handoff.ScheduleEntryIndex != state.CurrentEntryIndex ||
+            handoff.ScheduleRepeatIteration != state.RepeatIteration ||
+            !string.IsNullOrEmpty(state.ActivePlannerRequestId) && state.ActivePlannerRequestId != plannerRequestId)
+            return null;
+
+        var schedule = FindSchedule(state.ScheduleId);
+        var entry = schedule != null && state.CurrentEntryIndex >= 0 && state.CurrentEntryIndex < schedule.Entries.Count
+            ? schedule.Entries[state.CurrentEntryIndex] : null;
+        if (schedule == null || schedule.Revision != state.ScheduleRevisionAtStart ||
+            entry == null || entry.EntryId != state.CurrentEntryId || entry.GroupId != state.CurrentGroupId)
+            return null;
+
+        var projected = state.Clone();
+        projected.ActivePlannerRequestId = plannerRequestId;
+        projected.Phase = DadScheduleRunPhase.WaitingForDadRun;
+        return projected;
+    }
+
     internal bool HasPendingPartialFailureRestart => configuration.ActiveScheduleRun is
         { IsActive: true, PartialFailureRestartPendingSinceUtc: not null };
 
