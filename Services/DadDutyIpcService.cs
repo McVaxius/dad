@@ -93,7 +93,6 @@ public sealed class DadDutyIpcService : IDisposable
     private static readonly string[] SuccessfulSessionCleanupCommands =
     [
         "/fr off",
-        "/rotation cancel",
         "/wrath auto off",
     ];
 
@@ -686,8 +685,11 @@ public sealed class DadDutyIpcService : IDisposable
     {
         var cleanupCommands = SuccessfulSessionCleanupCommands.ToList();
         var failedCommands = new List<string>();
+        if (pluginInterface.InstalledPlugins.Any(plugin => plugin.IsLoaded && plugin.InternalName == "RotationSolver")
+            && Plugin.CommandManager.Commands.ContainsKey("/rotation"))
+            cleanupCommands.Insert(1, "/rotation cancel");
         if (combatRotationService.TryResolveBossModAiCommand(enabled: false, out var bossModCommand, out var bossModFailure))
-            cleanupCommands.Insert(2, bossModCommand);
+            cleanupCommands.Insert(cleanupCommands.Count - 1, bossModCommand);
         else
         {
             failedCommands.Add("BossMod AI off");

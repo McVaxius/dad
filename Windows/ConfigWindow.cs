@@ -975,7 +975,7 @@ public sealed class ConfigWindow : Window, IDisposable
             color,
             statusText);
         UiGui.TextWrapped("Status color uses Dalamud installed-plugin state only: green means installed and loaded, yellow means installed but not loaded, red means not installed/found.");
-        UiGui.TextWrapped("Normal Dad run completion and every cancel/stop/failure path leave combat automation unchanged. Successful final dad.Duty.Run IPC completion sends /rotation cancel, /wrath auto off, and the loaded native host's AI off command: /gmai off, /bmrai off or /vbmai off. Multiple loaded BossMod hosts are left unchanged with a cleanup warning. It sends /fr off only while Questionable is idle and DAD does not own its AutoDuty command slots.");
+        UiGui.TextWrapped("Normal Dad run completion and every cancel/stop/failure path leave combat automation unchanged. Successful final dad.Duty.Run IPC completion sends /wrath auto off and the loaded native host's AI off command: /gmai off, /bmrai off or /vbmai off. It sends /rotation cancel if Rotation Solver Reborn is loaded and the command is registered. Multiple loaded BossMod hosts are left unchanged with a cleanup warning. It sends /fr off only while Questionable is idle and DAD does not own its AutoDuty command slots.");
     }
 
     private static void DrawForceCommandsModeStatus()

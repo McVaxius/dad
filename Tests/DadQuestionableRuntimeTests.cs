@@ -5,6 +5,8 @@ using System.Collections;
 using System.Reflection;
 using System.Text.Json;
 using DutyIpc = DadRuntime::dad.Services.DadDutyIpcService;
+using CommandInfo = DalamudApi::Dalamud.Game.Command.CommandInfo;
+using IReadOnlyCommandInfo = DalamudApi::Dalamud.Game.Command.IReadOnlyCommandInfo;
 using DalamudApi::Dalamud.Plugin;
 using DalamudApi::Dalamud.Plugin.Services;
 using DalamudApi::Dalamud.Plugin.Ipc;
@@ -149,7 +151,7 @@ public sealed class DadQuestionableRuntimeTests
     [InlineData("BossMod", "/vbmai off")]
     public void SuccessfulDutyIpcCleanupUsesOnlyTheLoadedNativeHost(string host, string command)
     {
-        using var fixture = new DungeonTargetingFixture { LoadedHosts = [host] };
+        using var fixture = new DungeonTargetingFixture { LoadedHosts = [host, "RotationSolver"], RotationCommandRegistered = true };
         var result = fixture.SuccessfulCleanup();
         Assert.Equal(new[] { "/fr off", "/rotation cancel", command, "/wrath auto off" }, fixture.Events);
         Assert.Empty(result.FailedCommands);
@@ -163,9 +165,24 @@ public sealed class DadQuestionableRuntimeTests
     {
         using var fixture = new DungeonTargetingFixture { LoadedHosts = ambiguous ? ["GodMod", "BossModReborn"] : [] };
         var result = fixture.SuccessfulCleanup();
-        Assert.Equal(new[] { "/fr off", "/rotation cancel", "/wrath auto off" }, fixture.Events);
+        Assert.Equal(new[] { "/fr off", "/wrath auto off" }, fixture.Events);
         Assert.Equal(new[] { "BossMod AI off" }, result.FailedCommands);
         Assert.Contains("warnings", result.Result, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void SuccessfulDutyIpcCleanupSkipsUnavailableRotationCommands(bool loaded, bool registered)
+    {
+        using var fixture = new DungeonTargetingFixture
+        {
+            LoadedHosts = loaded ? ["GodMod", "RotationSolver"] : ["GodMod"],
+            RotationCommandRegistered = registered,
+        };
+        var result = fixture.SuccessfulCleanup();
+        Assert.Equal(new[] { "/fr off", "/gmai off", "/wrath auto off" }, fixture.Events);
+        Assert.Empty(result.FailedCommands);
     }
 
     [Fact]
@@ -213,6 +230,7 @@ public sealed class DadQuestionableRuntimeTests
         public bool ThrowAcquisition;
         public bool ReleaseAccepted = true;
         public bool CommandAccepted = true;
+        public bool RotationCommandRegistered;
         public string[] LoadedHosts = ["BossModReborn"];
         public int WarningCount;
 
@@ -221,6 +239,12 @@ public sealed class DadQuestionableRuntimeTests
             previousCommands = commandProperty.GetValue(null);
             commandProperty.SetValue(null, Proxy<ICommandManager>((method, args) =>
             {
+                if (method.Name == "get_Commands")
+                {
+                    var commands = new Dictionary<string, IReadOnlyCommandInfo>();
+                    if (RotationCommandRegistered) commands["/rotation"] = new CommandInfo((_, _) => { });
+                    return new System.Collections.ObjectModel.ReadOnlyDictionary<string, IReadOnlyCommandInfo>(commands);
+                }
                 Assert.Equal("ProcessCommand", method.Name);
                 Events.Add((string)args![0]!);
                 return CommandAccepted;
